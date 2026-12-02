@@ -5,13 +5,22 @@ import { scrollToPlanner } from "../utils/scrollToPlanner";
 export default function TripPlannerFeature() {
   return (
     <section className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6">
-      <div
-        className="overflow-hidden rounded-[24px]"
-        style={{
-          background:
-            "radial-gradient(110% 90% at 85% 0%, #5EEAD4 0%, transparent 55%), linear-gradient(120deg, #0B3A46 0%, #0E5E5A 55%, #0B1B33 100%)",
-        }}
-      >
+      <div className="relative overflow-hidden rounded-[24px]">
+        <img
+          src="https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=80"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(110% 90% at 85% 0%, rgba(94,234,212,0.28) 0%, transparent 55%), linear-gradient(120deg, rgba(11,58,70,0.92) 0%, rgba(14,94,90,0.84) 55%, rgba(11,27,51,0.92) 100%)",
+          }}
+        />
+        <div className="relative">
         <div className="grid items-center gap-8 p-7 lg:grid-cols-2 lg:p-12">
           <div className="text-white">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#A7EFE4]">
@@ -73,6 +82,7 @@ export default function TripPlannerFeature() {
               />
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>

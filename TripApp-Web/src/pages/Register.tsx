@@ -67,34 +67,29 @@ export default function Register() {
             }}
           />
 
-          {/* Overlay */}
-          <div className="absolute inset-0 bg-black/25" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#071621]/85 via-[#071621]/25 to-[#071621]/10" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#071621]/20" />
 
-          {/* Gradient */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1c30]/80 to-transparent" />
-
-          {/* Caption */}
           <div className="absolute bottom-12 left-10 right-10 text-white">
-
-            <h2 className="text-3xl font-bold mb-4">
+            <p className="mb-3 inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur">
+              Start planning
+            </p>
+            <h2 className="text-3xl font-bold leading-tight tracking-[-0.02em] md:text-4xl">
               Discover your next adventure.
             </h2>
 
-            <p className="text-sm leading-6 opacity-90 max-w-md">
+            <p className="mt-4 max-w-md text-sm leading-6 text-white/80">
               Plan destinations, explore routes, manage your trips,
               and organize your next journey with TripPlanner.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-
-              <div className="flex items-center gap-2 px-4 py-2 border border-white/30 rounded-full bg-white/10 backdrop-blur-sm text-sm">
+              <div className="flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm backdrop-blur-sm">
                 ✓ Smart trip planning
               </div>
-
-              <div className="flex items-center gap-2 px-4 py-2 border border-white/30 rounded-full bg-white/10 backdrop-blur-sm text-sm">
+              <div className="flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm backdrop-blur-sm">
                 ✓ Explore destinations
               </div>
-
             </div>
           </div>
         </div>

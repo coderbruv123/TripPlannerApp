@@ -213,34 +213,47 @@ export default function SavedTripsPage() {
     <div className="min-h-screen bg-canvas">
       <Navbar />
 
-      <main className="mx-auto max-w-[1320px] px-4 pb-14 pt-9 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.09em] text-brand">
-              <Compass className="h-3.5 w-3.5" />
-              Your trips
-            </span>
+      <main className="pb-14">
+        <section className="relative isolate overflow-hidden">
+          <img
+            src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1600&q=80"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071621]/85 via-[#071621]/60 to-[#071621]/30" />
+          <div className="absolute inset-0 bg-gradient-to-t from-canvas/70 via-transparent to-transparent" />
+          <div className="relative mx-auto max-w-[1320px] px-4 pb-14 pt-10 sm:px-6 sm:pb-16 sm:pt-14">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.09em] text-[#A7EFE4] backdrop-blur">
+                  <Compass className="h-3.5 w-3.5" />
+                  Your trips
+                </span>
 
-            <h1 className="mt-2 text-[clamp(1.8rem,3.2vw,2.4rem)] font-extrabold leading-tight tracking-[-0.03em] text-navy">
-              Saved trips
-            </h1>
+                <h1 className="mt-2 text-[clamp(2rem,3.6vw,3rem)] font-extrabold leading-tight tracking-[-0.03em] text-white">
+                  Saved trips
+                </h1>
 
-            <p className="mt-2 max-w-[54ch] text-[14px] leading-relaxed text-muted">
-              Every itinerary you kept from this browser. Reopen one with its
-              dates, travellers and budget still filled in.
-            </p>
+                <p className="mt-3 max-w-[54ch] text-[14px] leading-relaxed text-white/80">
+                  Every itinerary you kept from this browser. Reopen one with its
+                  dates, travellers and budget still filled in.
+                </p>
+              </div>
+
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-[13px] font-semibold text-[#0B4F49] transition hover:bg-[#E7F7F4]"
+              >
+                Plan a new trip
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
+        </section>
 
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-brand-strong"
-          >
-            Plan a new trip
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
+        <div className="-mt-7 relative z-10 grid gap-3 sm:grid-cols-3">
           <StatCard
             icon={<Compass className="h-[18px] w-[18px]" />}
             label="Trips saved"
@@ -464,6 +477,7 @@ export default function SavedTripsPage() {
             })}
           </div>
         )}
+        </div>
       </main>
 
       <Footer />

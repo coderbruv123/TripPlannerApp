@@ -455,6 +455,30 @@ export const TripPlannerAccountSettings = () => {
           className="w-full min-w-0 px-5 py-8 sm:px-8 sm:py-10 lg:px-12 lg:py-11"
         >
           <div className="mx-auto max-w-[900px]">
+            <div className="mb-6 overflow-hidden rounded-[20px] border border-line shadow-[var(--shadow-card)]">
+              <div className="relative h-[140px] sm:h-[170px]">
+                <img
+                  src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1600&q=80"
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#071621]/80 via-[#071621]/50 to-[#071621]/20" />
+                <div className="relative flex h-full items-end p-5 sm:p-6">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#A7EFE4]">
+                      Account
+                    </p>
+                    <h2 className="mt-1 text-[22px] font-extrabold tracking-[-0.02em] text-white sm:text-[26px]">
+                      Your profile
+                    </h2>
+                    <p className="mt-1 text-[13px] text-white/75">
+                      Keep your details and preferences up to date.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Page heading */}
 

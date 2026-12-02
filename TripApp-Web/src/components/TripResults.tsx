@@ -1090,91 +1090,100 @@ export default function TripResults() {
 
       <div className="mx-auto max-w-[1560px] px-4 py-4 sm:px-6">
         {/* trip header */}
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to={planUrl.replace("/trip", "/")}
-            aria-label="Back to planner"
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-muted transition hover:border-brand-100 hover:bg-brand-50 hover:text-brand-strong"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
+        <div className="relative overflow-hidden rounded-[20px] border border-line shadow-[var(--shadow-card)]">
+          <img
+            src="https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071621]/82 via-[#071621]/58 to-[#071621]/30" />
+          <div className="relative flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+            <Link
+              to={planUrl.replace("/trip", "/")}
+              aria-label="Back to planner"
+              className="grid h-9 w-9 place-items-center rounded-lg border border-white/20 bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
 
-          <div className="min-w-0">
-            <h1 className="truncate text-[19px] font-bold tracking-[-0.02em] text-navy">
-              {plan.destination.name}
-              {plan.destination.country ? (
-                <span className="ml-2 text-[14px] font-medium text-muted">
-                  {plan.destination.country}
-                </span>
-              ) : null}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-[20px] font-bold tracking-[-0.02em] text-white sm:text-[22px]">
+                {plan.destination.name}
+                {plan.destination.country ? (
+                  <span className="ml-2 text-[14px] font-medium text-white/70">
+                    {plan.destination.country}
+                  </span>
+                ) : null}
+              </h1>
 
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
-              <span>{formatRange(plan.dates)}</span>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-white/75">
+                <span>{formatRange(plan.dates)}</span>
 
-              {countNights(plan.dates) > 0 && (
-                <>
-                  <span className="text-faint">·</span>
-                  <span>{countNights(plan.dates)} nights</span>
-                </>
-              )}
+                {countNights(plan.dates) > 0 && (
+                  <>
+                    <span className="text-white/40">·</span>
+                    <span>{countNights(plan.dates)} nights</span>
+                  </>
+                )}
 
-              <span className="text-faint">·</span>
-              <span>{travellersLabel(plan.adults, plan.children)}</span>
+                <span className="text-white/40">·</span>
+                <span>{travellersLabel(plan.adults, plan.children)}</span>
 
-              {saved && (
-                <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-brand-strong">
-                  Saved
-                </span>
-              )}
+                {saved && (
+                  <span className="rounded-md border border-emerald-300/30 bg-emerald-400/15 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-emerald-100">
+                    Saved
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => toggleTheme()}
-              aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-              title={dark ? "Light theme" : "Dark theme"}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-muted transition hover:border-brand-100 hover:text-brand-strong"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleTheme()}
+                aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+                title={dark ? "Light theme" : "Dark theme"}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
+              >
+                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
 
-            <button
-              type="button"
-              onClick={handleSave}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-semibold transition ${
-                saved
-                  ? "border-brand-100 bg-brand-50 text-brand-strong"
-                  : "border-line bg-surface text-ink hover:border-brand-100 hover:text-brand-strong"
-              }`}
-            >
-              {saved ? (
-                <BookmarkCheck className="h-4 w-4" />
-              ) : (
-                <Bookmark className="h-4 w-4" />
-              )}
-              {saved ? "Saved" : "Save"}
-            </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[12.5px] font-semibold backdrop-blur transition ${
+                  saved
+                    ? "border-emerald-300/30 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-400/20"
+                    : "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                }`}
+              >
+                {saved ? (
+                  <BookmarkCheck className="h-4 w-4" />
+                ) : (
+                  <Bookmark className="h-4 w-4" />
+                )}
+                {saved ? "Saved" : "Save"}
+              </button>
 
-            <button
-              type="button"
-              onClick={handleShare}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink transition hover:border-brand-100 hover:text-brand-strong"
-            >
-              <Share2 className="h-4 w-4" />
-              Share
-            </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                <Share2 className="h-4 w-4" />
+                Share
+              </button>
 
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink transition hover:border-brand-100 hover:text-brand-strong"
-            >
-              <Download className="h-4 w-4" />
-              Export
-            </button>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                <Download className="h-4 w-4" />
+                Export
+              </button>
+            </div>
           </div>
         </div>
 

@@ -205,30 +205,27 @@ export default function Login() {
         </div>
 
         {/* ================= RIGHT : IMAGE ================= */}
-        <div className="hidden md:block md:w-1/2 relative bg-[#dce9ff]">
-
-          <div
-            className="absolute inset-0 bg-cover bg-center"
-            style={{
-              backgroundImage:
-                "url('https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80')",
-            }}
+        <div className="hidden md:block md:w-1/2 relative bg-[#0b1c30]">
+          <img
+            src="https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1400&q=80"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
           />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#071621]/85 via-[#071621]/25 to-[#071621]/10" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071621]/20 to-transparent" />
 
-          {/* Dark gradient */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1c30]/70 to-transparent" />
-
-          {/* Caption */}
           <div className="absolute bottom-12 left-12 right-12 text-white">
-            <blockquote className="text-xl md:text-2xl font-semibold mb-2">
-              "Adventure awaits. Plan perfectly."
+            <p className="mb-3 inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur">
+              Your next trip
+            </p>
+            <blockquote className="text-2xl font-bold leading-tight tracking-[-0.02em] md:text-3xl">
+              Adventure awaits. Plan perfectly.
             </blockquote>
-
-            <p className="text-sm opacity-90">
-              Organize your next journey with precision.
+            <p className="mt-3 max-w-sm text-sm leading-6 text-white/80">
+              Organize routes, budgets, and itineraries in one place.
             </p>
           </div>
-
         </div>
 
       </div>

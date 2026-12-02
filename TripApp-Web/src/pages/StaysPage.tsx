@@ -156,61 +156,75 @@ export default function StaysPage() {
     <div className="min-h-screen bg-canvas">
       <Navbar />
 
-      <main className="mx-auto max-w-[1320px] px-4 pb-14 pt-9 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.09em] text-brand">
-              <BedDouble className="h-3.5 w-3.5" />
-              Places to stay
-            </span>
+      <main className="pb-14">
+        <section className="relative isolate overflow-hidden">
+          <img
+            src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071621]/85 via-[#071621]/65 to-[#071621]/35" />
+          <div className="absolute inset-0 bg-gradient-to-t from-canvas/70 via-transparent to-transparent" />
 
-            <h1 className="mt-2 text-[clamp(1.8rem,3.2vw,2.4rem)] font-extrabold leading-tight tracking-[-0.03em] text-navy">
-              Stays
-            </h1>
-
-            <p className="mt-2 max-w-[60ch] text-[14px] leading-relaxed text-muted">
-              Search real open-data hotels near a city or airport. Results come
-              from OpenStreetMap, so prices may be unavailable until live fares
-              are connected.
-            </p>
-          </div>
-
-          {destination && active && !error && hotels.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {status && (
-                <span
-                  className={[
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold",
-                    status.tone === "stale"
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
-                      : status.tone === "cached"
-                      ? "border-sky-200 bg-sky-50 text-sky-800"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-700",
-                  ].join(" ")}
-                >
-                  <span
-                    className={[
-                      "h-1.5 w-1.5 rounded-full",
-                      status.tone === "stale"
-                        ? "bg-amber-500"
-                        : status.tone === "cached"
-                        ? "bg-sky-500"
-                        : "bg-emerald-500",
-                    ].join(" ")}
-                    aria-hidden="true"
-                  />
-                  {status.label}
+          <div className="relative mx-auto max-w-[1320px] px-4 pb-14 pt-10 sm:px-6 sm:pb-16 sm:pt-14">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.09em] text-[#A7EFE4] backdrop-blur">
+                  <BedDouble className="h-3.5 w-3.5" />
+                  Places to stay
                 </span>
-              )}
-              <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-muted">
-                {visibleHotels.length} of {hotels.length}{" "}
-                {hotels.length === 1 ? "stay" : "stays"}
-              </span>
-            </div>
-          )}
-        </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2 rounded-[14px] border border-line bg-surface p-2.5 shadow-[var(--shadow-card)]">
+                <h1 className="mt-3 text-[clamp(2rem,3.6vw,3rem)] font-extrabold leading-tight tracking-[-0.03em] text-white">
+                  Stays
+                </h1>
+
+                <p className="mt-3 max-w-[60ch] text-[14px] leading-relaxed text-white/80">
+                  Search real open-data hotels near a city or airport. Results come
+                  from OpenStreetMap, so prices may be unavailable until live fares
+                  are connected.
+                </p>
+              </div>
+
+              {destination && active && !error && hotels.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {status && (
+                    <span
+                      className={[
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur",
+                        status.tone === "stale"
+                          ? "border-amber-300/40 bg-amber-400/15 text-amber-100"
+                          : status.tone === "cached"
+                          ? "border-sky-300/40 bg-sky-400/15 text-sky-100"
+                          : "border-emerald-300/40 bg-emerald-400/15 text-emerald-100",
+                      ].join(" ")}
+                    >
+                      <span
+                        className={[
+                          "h-1.5 w-1.5 rounded-full",
+                          status.tone === "stale"
+                            ? "bg-amber-300"
+                            : status.tone === "cached"
+                            ? "bg-sky-300"
+                            : "bg-emerald-300",
+                        ].join(" ")}
+                        aria-hidden="true"
+                      />
+                      {status.label}
+                    </span>
+                  )}
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white/90 backdrop-blur">
+                    {visibleHotels.length} of {hotels.length}{" "}
+                    {hotels.length === 1 ? "stay" : "stays"}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
+        <div className="-mt-7 relative z-10 flex flex-wrap items-center gap-2 rounded-[14px] border border-line bg-surface p-2.5 shadow-[var(--shadow-float)]">
           <div className="min-w-[260px] flex-1 rounded-lg border border-line bg-canvas px-3 py-2">
             <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
               Destination
@@ -479,6 +493,7 @@ export default function StaysPage() {
           Real stay data from OpenStreetMap via the app backend. Prices are
           unavailable unless a live fare source is connected.
         </p>
+        </div>
       </main>
 
       <Footer />

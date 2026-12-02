@@ -7,6 +7,20 @@ import { savedTripUrl } from "../utils/tripUrl";
 import { formatSavedRange, travellersLabel } from "../utils/format";
 import type { SavedTrip } from "../types/trip";
 
+const TRIP_PHOTOS = [
+  "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=80",
+];
+
+function tripPhoto(title: string): string {
+  const sum = [...title].reduce((total, char) => total + char.charCodeAt(0), 0);
+  return TRIP_PHOTOS[sum % TRIP_PHOTOS.length];
+}
+
 export default function SavedTrips() {
   const [trips, setTrips] = useState<SavedTrip[]>([]);
 
@@ -70,54 +84,60 @@ export default function SavedTrips() {
             return (
             <article
               key={trip.id}
-              className="group flex flex-col rounded-[18px] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-brand-100"
+              className="group flex flex-col overflow-hidden rounded-[18px] border border-line bg-surface shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-brand-100"
             >
-              <div className="flex items-start justify-between gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-brand-50 text-[11px] font-extrabold text-brand-strong">
-                  {trip.title.slice(0, 2).toUpperCase()}
-                </span>
-
+              <div className="relative h-28 overflow-hidden">
+                <img
+                  src={tripPhoto(trip.title)}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071621]/55 via-transparent to-transparent" />
                 <button
                   type="button"
                   onClick={() => {
   removeSavedTrip(trip.id).then((trip) => setTrips(trip));
 }}
                   aria-label={`Remove ${trip.title}`}
-                  className="rounded-md p-1.5 text-faint opacity-0 transition hover:bg-danger-50 hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute right-2 top-2 rounded-md bg-black/25 p-1.5 text-white/90 backdrop-blur transition hover:bg-danger/80 hover:text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <h3 className="mt-3 text-[14.5px] font-bold text-ink">{trip.title}</h3>
-              <p className="text-[12px] text-muted">{trip.country}</p>
+              <div className="flex flex-1 flex-col p-4">
+                <h3 className="text-[14.5px] font-bold text-ink">{trip.title}</h3>
+                <p className="text-[12px] text-muted">{trip.country}</p>
 
-              <dl className="mt-3 space-y-1.5 text-[12px] text-body">
-                <div className="flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5 text-faint" />
-                  {formatSavedRange(trip.from, trip.to)}
-                </div>
+                <dl className="mt-3 space-y-1.5 text-[12px] text-body">
+                  <div className="flex items-center gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5 text-faint" />
+                    {formatSavedRange(trip.from, trip.to)}
+                  </div>
 
-                <div className="flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-faint" />
-                  {travellersLabel(trip.travelers, 0)}
-                  {trip.budget ? ` · $${trip.budget} budget` : ""}
-                </div>
-              </dl>
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-faint" />
+                    {travellersLabel(trip.travelers, 0)}
+                    {trip.budget ? ` · $${trip.budget} budget` : ""}
+                  </div>
+                </dl>
 
-              {openUrl ? (
-                <Link
-                  to={openUrl}
-                  className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-strong hover:underline"
-                >
-                  Open trip
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              ) : (
-                <span className="mt-4 text-[12px] text-faint" title="This saved trip is missing coordinates">
-                  Trip details unavailable
-                </span>
-              )}
+                {openUrl ? (
+                  <Link
+                    to={openUrl}
+                    className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-strong hover:underline"
+                  >
+                    Open trip
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <span className="mt-4 text-[12px] text-faint" title="This saved trip is missing coordinates">
+                    Trip details unavailable
+                  </span>
+                )}
+              </div>
             </article>
             );
           })}
