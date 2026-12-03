@@ -249,8 +249,19 @@ public class ItineraryService : ITripItineraryService
         return stop;
     }
 
+    /// <summary>
+    /// True only when the saved trip exists and belongs to <paramref name="userId"/>.
+    /// Every write below checks this first so one account can never touch
+    /// another account's itinerary.
+    /// </summary>
+    private Task<bool> OwnsTripAsync(Guid userId, Guid savedTripId) =>
+        _db.SavedTrips.AnyAsync(t => t.Id == savedTripId && t.UserId == userId);
+
     public async Task RemoveAsync(string id, Guid userId, Guid savedTripId)
     {
+        if (!await OwnsTripAsync(userId, savedTripId))
+            return;
+
         var stop = await _db.ItineraryStops
             .FirstOrDefaultAsync(s => s.Id == id && s.SavedTripId == savedTripId);
 
@@ -258,6 +269,7 @@ public class ItineraryService : ITripItineraryService
             return;
 
         _db.ItineraryStops.Remove(stop);
+        await _db.SaveChangesAsync();
     }
 
     public async Task ReorderAsync(
@@ -266,6 +278,9 @@ public class ItineraryService : ITripItineraryService
         string[] orderedIds)
     {
         if (orderedIds == null || orderedIds.Length == 0)
+            return;
+
+        if (!await OwnsTripAsync(userId, savedTripId))
             return;
 
         var stops = await _db.ItineraryStops
@@ -294,6 +309,9 @@ public class ItineraryService : ITripItineraryService
 
     public async Task ClearAllAsync(Guid userId, Guid savedTripId)
     {
+        if (!await OwnsTripAsync(userId, savedTripId))
+            return;
+
         var stops = await _db.ItineraryStops
             .Where(s => s.SavedTripId == savedTripId)
             .ToListAsync();

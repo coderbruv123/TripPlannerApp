@@ -50,6 +50,23 @@ namespace TripApp_Backend.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("TripApp_Backend.Models.BudgetBreakdown", b =>
+                {
+                    b.Property<Guid>("SavedTripId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SavedTripId", "Category");
+
+                    b.ToTable("BudgetBreakdown");
+                });
+
             modelBuilder.Entity("TripApp_Backend.Models.HotelSearchCache", b =>
                 {
                     b.Property<string>("CacheKey")
@@ -272,6 +289,17 @@ namespace TripApp_Backend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TripApp_Backend.Models.BudgetBreakdown", b =>
+                {
+                    b.HasOne("TripApp_Backend.Models.SavedTrip", "SavedTrip")
+                        .WithMany("BudgetBreakdowns")
+                        .HasForeignKey("SavedTripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavedTrip");
+                });
+
             modelBuilder.Entity("TripApp_Backend.Models.ItineraryStop", b =>
                 {
                     b.HasOne("TripApp_Backend.Models.SavedTrip", null)
@@ -294,6 +322,8 @@ namespace TripApp_Backend.Migrations
 
             modelBuilder.Entity("TripApp_Backend.Models.SavedTrip", b =>
                 {
+                    b.Navigation("BudgetBreakdowns");
+
                     b.Navigation("ItineraryStops");
                 });
 #pragma warning restore 612, 618

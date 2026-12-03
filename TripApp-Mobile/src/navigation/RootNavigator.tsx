@@ -1,10 +1,9 @@
-import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
-import HummingbirdLoader from '../components/HummingbirdLoader';
+import { FoxLoader } from '../components/FoxLoader';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -77,12 +76,7 @@ function MainTabs() {
 }
 
 function BootstrappingScreen() {
-  const { colors } = useAppTheme();
-  return (
-    <View style={[styles.loading, { backgroundColor: colors.canvas }]}>
-      <HummingbirdLoader size={56} color={colors.brand} />
-    </View>
-  );
+  return <FoxLoader fullScreen size={150} label="Getting things ready…" />;
 }
 
 export function RootNavigator() {
@@ -119,10 +113,3 @@ export function RootNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

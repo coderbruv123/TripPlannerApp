@@ -44,7 +44,7 @@ Request body:
 ## Storage (backend)
 - New table BudgetBreakdown (SavedTripId, Category, Amount) linked to SavedTrip.
 - Keep SavedTrip.Budget as the plain total (population as needed).
-- SQLite trippplanner.db (EnsureCreated builds the new table); SuperAdmin + roles + Active already seeded.
+- SQLite tripplanner.db (EnsureCreated builds the new table; Program.cs also creates it idempotently for older dev databases). The `AddBudgetBreakdown` migration covers the Migrate() path. SuperAdmin + roles + Active already seeded.
 
 ## Frontend plan (Task #1, TripPlannerApp-Web only)
 - Add BudgetBreakdown component + a BUDGET section on TripResults.

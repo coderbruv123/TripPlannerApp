@@ -3,7 +3,11 @@ import { Alert, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View }
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { searchTrips } from '../api/trips';
 import { saveTrip } from '../api/savedTrips';
+import { BudgetBreakdown } from '../components/BudgetBreakdown';
+import { FoxLoader } from '../components/FoxLoader';
+import { FoxState } from '../components/FoxState';
 import HummingbirdLoader from '../components/HummingbirdLoader';
+import { ItinerarySection } from '../components/ItinerarySection';
 import { RouteMap } from '../components/RouteMap';
 import { radii, shadows, spacing, typography, useAppTheme, type ThemeColors } from '../theme';
 import type { FlightOption, RouteOption, TripSearchResult } from '../types/trip';
@@ -35,6 +39,12 @@ export function TripResultsScreen({ route }: Props) {
   const [selectedRoute, setSelectedRoute] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [searchNonce, setSearchNonce] = useState(0);
+  // Known once the trip is saved (or when opened from Saved Trips); budget and itinerary hang off it.
+  const [savedId, setSavedId] = useState<string | null>(p?.savedTripId ?? null);
+  // The screen instance can be reused for a different saved trip; follow the route params.
+  useEffect(() => {
+    setSavedId(p?.savedTripId ?? null);
+  }, [p?.savedTripId]);
 
   const hasCoords = typeof p?.originLat === 'number' && typeof p?.originLng === 'number' && typeof p?.destinationLat === 'number' && typeof p?.destinationLng === 'number';
   const title = p?.title || (p?.destinationName ? `${p.originLabel || 'Origin'} → ${p.destinationName}` : 'Trip results');
@@ -73,10 +83,11 @@ export function TripResultsScreen({ route }: Props) {
 
   const onSave = async () => {
     if (!p?.destinationName) { Alert.alert('Cannot save trip', 'Missing trip details.'); return; }
+    if (savedId) { Alert.alert('Already saved', 'This trip is already in your saved trips.'); return; }
     setSaving(true);
     try {
       const url = `trip://saved?dest=${encodeURIComponent(p.destinationName)}&olat=${p.originLat ?? ''}&olng=${p.originLng ?? ''}&dlat=${p.destinationLat ?? ''}&dlng=${p.destinationLng ?? ''}`;
-      await saveTrip({
+      const created = await saveTrip({
         title: p.title || `${p.originLabel || 'Origin'} → ${p.destinationName}`,
         country: p.destinationCountry || p.country || '',
         from: p.from, to: p.to, travelers: p.travelers || 1, budget: p.budget,
@@ -84,7 +95,8 @@ export function TripResultsScreen({ route }: Props) {
         originLabel: p.originLabel, destinationName: p.destinationName, destinationCountry: p.destinationCountry,
         originLat: p.originLat, originLng: p.originLng, destinationLat: p.destinationLat, destinationLng: p.destinationLng,
       });
-      Alert.alert('Trip saved', 'Your trip was saved successfully.');
+      setSavedId(created.id);
+      Alert.alert('Trip saved', 'Your trip was saved. You can now add a budget breakdown below.');
     } catch (err) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       Alert.alert('Could not save trip', msg || 'Please try again.');
@@ -157,32 +169,29 @@ export function TripResultsScreen({ route }: Props) {
         <Text style={styles.sectionTitle}>Routes</Text>
         <Text style={styles.sectionCaption}>{loading ? 'Searching...' : `${routes.length} option(s)`}</Text>
       </View>
-      {loading ? <View style={{ marginVertical: spacing.lg, alignItems: 'center' }}><HummingbirdLoader size={38} color={colors.brand} /></View> : null}
+      {loading ? <FoxLoader label="Finding routes…" size={120} /> : null}
       {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorTitle}>Could not load routes</Text>
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
-            onPress={() => setSearchNonce((n) => n + 1)}
-            disabled={loading}
-          >
-            <Text style={styles.retryButtonText}>Retry search</Text>
-          </Pressable>
-        </View>
+        <FoxState
+          pose="sleeping"
+          title="Could not load routes"
+          message={error}
+          actionLabel="Retry search"
+          onAction={() => setSearchNonce((n) => n + 1)}
+        />
       ) : null}
       {!loading && !error && hasCoords && routes.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>No routes found</Text>
-          <Text style={styles.emptyText}>Try different origin/destination or check back later.</Text>
-        </View>
+        <FoxState
+          pose="sleeping"
+          title="No routes found"
+          message="Try a different origin or destination, or check back later."
+        />
       ) : null}
       {!hasCoords ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Search details missing</Text>
-          <Text style={styles.emptyText}>Start a trip search from Home to fetch live routes.</Text>
-        </View>
+        <FoxState
+          pose="sleeping"
+          title="Search details missing"
+          message="Start a trip search from Home to fetch live routes."
+        />
       ) : null}
       {routes.map(renderRoute)}
 
@@ -205,6 +214,12 @@ export function TripResultsScreen({ route }: Props) {
           </Text>
         )}
       </View>
+
+      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Budget</Text><Text style={styles.sectionCaption}>{savedId ? 'By category' : 'Save to unlock'}</Text></View>
+      <BudgetBreakdown tripId={savedId} totalBudget={p?.budget} travelers={p?.travelers || 1} />
+
+      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Itinerary</Text><Text style={styles.sectionCaption}>{savedId ? 'Day by day' : 'Save to unlock'}</Text></View>
+      <ItinerarySection savedTripId={savedId} />
     </ScrollView>
   );
 }

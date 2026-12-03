@@ -6,6 +6,7 @@ import Hero from "../components/Hero";
 import HotelStays from "../components/HotelStays";
 import TripPlannerFeature from "../components/TripPlannedFeature";
 import SavedTrips from "../components/SavedTrips";
+import RecommendedPlaces from "../components/RecommendedPlaces";
 
 export default function Home() {
   /* Anchor links from the navbar ("Saved trips", "How it works") should
@@ -29,6 +30,7 @@ export default function Home() {
       <Navbar />
       <Hero />
       <HotelStays />
+      <RecommendedPlaces />
       <TripPlannerFeature />
       <SavedTrips />
 

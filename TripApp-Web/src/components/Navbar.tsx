@@ -35,7 +35,7 @@ export default function Navbar() {
             <Compass className="h-[21px] w-[21px]" strokeWidth={2.3} />
           </span>
 
-          <span className="text-[16px] font-extrabold tracking-[-0.02em] text-navy">
+          <span className="font-display text-[19px] font-semibold tracking-[-0.01em] text-navy">
             TripPlanner
           </span>
         </Link>
@@ -109,6 +109,29 @@ export default function Navbar() {
           </button>
         </div>
       </div>
+
+      {/* Phones don't get the inline nav, so the same links sit in a row below the bar. */}
+      <nav
+        className="flex gap-1 overflow-x-auto border-t border-line-soft px-4 py-2 md:hidden"
+        aria-label="Primary mobile"
+      >
+        {LINKS.map((link) => (
+          <NavLink
+            key={link.label}
+            to={link.to}
+            end={link.end}
+            className={({ isActive }) =>
+              `shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${
+                isActive
+                  ? "bg-brand-50 text-brand-strong"
+                  : "text-muted hover:bg-canvas hover:text-ink"
+              }`
+            }
+          >
+            {link.label}
+          </NavLink>
+        ))}
+      </nav>
     </header>
   );
 }

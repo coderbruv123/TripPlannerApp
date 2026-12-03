@@ -6,6 +6,7 @@ import { listSavedTrips, loadSavedTrips, removeSavedTrip, subscribeSavedTripsCha
 import { savedTripUrl } from "../utils/tripUrl";
 import { formatSavedRange, travellersLabel } from "../utils/format";
 import type { SavedTrip } from "../types/trip";
+import FoxMascot from "./FoxMascot";
 
 const TRIP_PHOTOS = [
   "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=900&q=80",
@@ -63,18 +64,18 @@ export default function SavedTrips() {
       </div>
 
       {trips.length === 0 ? (
-        <div className="rounded-[18px] border border-dashed border-line bg-surface px-5 py-8 text-center">
-          <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand">
-            <MapPin className="h-5 w-5" />
-          </span>
+        <div className="flex flex-col items-center gap-3 rounded-[18px] border border-dashed border-line bg-surface px-5 py-8 text-center sm:flex-row sm:text-left">
+          <FoxMascot pose="sleeping" size={112} className="shrink-0" />
 
-          <p className="mt-3 text-[13.5px] font-semibold text-ink">
-            Nothing saved yet
-          </p>
+          <div>
+            <p className="text-[15px] font-bold text-ink">
+              Nothing saved yet
+            </p>
 
-          <p className="mx-auto mt-1 max-w-[46ch] text-[12.5px] text-muted">
-            Plan a trip above, then hit Save in the trip workspace — it shows up here.
-          </p>
+            <p className="mt-1 max-w-[46ch] text-[13px] text-muted">
+              Plan a trip above, then hit Save in the trip workspace. It shows up here with its dates, travelers and budget.
+            </p>
+          </div>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

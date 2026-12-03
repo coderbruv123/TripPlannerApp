@@ -6,7 +6,8 @@ import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { deleteSavedTrip, fetchSavedTrips, type SavedTrip } from '../api/savedTrips';
-import HummingbirdLoader from '../components/HummingbirdLoader';
+import { FoxLoader } from '../components/FoxLoader';
+import { FoxState } from '../components/FoxState';
 import { radii, shadows, spacing, typography, useAppTheme, type ThemeColors } from '../theme';
 import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 
@@ -121,15 +122,25 @@ export function SavedTripsScreen() {
           <View style={styles.countBadge}><Text style={styles.countBadgeText}>{trips.length} saved</Text></View>
         </View>
 
-        {loading ? <View style={{ marginTop: spacing.xl, alignItems: 'center' }}><HummingbirdLoader size={38} color={colors.brand} /></View> : null}
-        {error ? <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text><Pressable onPress={() => load()} style={styles.retryBtn}><Text style={styles.retryText}>Retry</Text></Pressable></View> : null}
+        {loading && !refreshing ? <FoxLoader label="Loading your trips…" size={110} /> : null}
+        {error ? (
+          <FoxState
+            pose="sleeping"
+            title="Couldn't load your trips"
+            message={error}
+            actionLabel="Try again"
+            onAction={() => load()}
+          />
+        ) : null}
 
         {!loading && !error && trips.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIconWrap}><Text style={styles.emptyIcon}>✈</Text></View>
-            <Text style={styles.emptyTitle}>No saved trips yet</Text>
-            <Text style={styles.emptyText}>When you save a trip, it will show up here with its dates, travelers, and planning details.</Text>
-          </View>
+          <FoxState
+            pose="sleeping"
+            title="No saved trips yet"
+            message="When you save a trip, it will show up here with its dates, travelers, and planning details."
+            actionLabel="Plan a trip"
+            onAction={() => navigation.navigate('Home')}
+          />
         ) : null}
 
         <View style={styles.list}>
@@ -173,10 +184,6 @@ function createStyles(colors: ThemeColors) {
     subtitle: { ...typography.body, color: colors.body, maxWidth: 260 },
     countBadge: { backgroundColor: colors.brand50, borderColor: colors.brand100, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.pill },
     countBadgeText: { ...typography.caption, color: colors.brandStrong, fontWeight: '700' },
-    errorBox: { backgroundColor: 'rgba(249,112,102,0.12)', borderColor: 'rgba(249,112,102,0.35)', borderWidth: 1, borderRadius: radii.md, padding: spacing.md, marginBottom: spacing.lg },
-    errorText: { ...typography.caption, color: colors.danger, marginBottom: spacing.sm },
-    retryBtn: { alignSelf: 'flex-start', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.brand50 },
-    retryText: { ...typography.caption, color: colors.brandStrong, fontWeight: '700' },
     list: { gap: spacing.lg },
     card: { backgroundColor: colors.surface, borderRadius: radii.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineSoft, ...shadows.soft },
     coverImage: { height: 170, justifyContent: 'space-between' },
@@ -198,10 +205,5 @@ function createStyles(colors: ThemeColors) {
     secondaryAction: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radii.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center' },
     secondaryActionPressed: { opacity: 0.85 },
     secondaryActionText: { ...typography.label, color: colors.body },
-    emptyCard: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.xxl, borderWidth: 1, borderColor: colors.lineSoft, alignItems: 'center', ...shadows.soft },
-    emptyIconWrap: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.brand50, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg },
-    emptyIcon: { fontSize: 24, color: colors.brandStrong },
-    emptyTitle: { ...typography.heading, color: colors.ink, marginBottom: spacing.sm, textAlign: 'center' },
-    emptyText: { ...typography.body, color: colors.body, textAlign: 'center' },
   });
 }

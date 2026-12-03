@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { DayPicker } from "react-day-picker";
 import type { DateRange as RdpDateRange } from "react-day-picker";
 import "react-day-picker/dist/style.css";
@@ -18,11 +18,20 @@ import {
 } from "lucide-react";
 
 import DestinationCombobox from "./DestinationCombobox";
-import { buildTripUrl } from "../../utils/tripUrl";
+import { buildTripUrl, parseTripParams } from "../../utils/tripUrl";
 import { countNights, formatRange } from "../../utils/format";
+import {
+  clearRecentSearches,
+  readRecentSearches,
+  rememberSearch,
+  type RecentSearch,
+} from "../../utils/recentSearches";
 import type { DateRange, Destination, Origin, TripPlan } from "../../types/trip";
 
 const INTERESTS = ["City break", "Food", "History", "Beach", "Nature"];
+
+/** One-tap budget amounts in USD. Typing any other amount still works. */
+const BUDGET_PRESETS = [1000, 2500, 5000, 10000];
 
 type GeoStatus = "idle" | "locating" | "ready" | "denied";
 
@@ -63,21 +72,31 @@ function FieldShell({
 export default function PlannerCard() {
   const navigate = useNavigate();
 
-  const [destination, setDestination] = useState<Destination | null>(null);
-  const [origin, setOrigin] = useState<Origin | null>(null);
+  // Prefill from the trip URL, so "Back to planner" on the results page keeps
+  // the search the traveller already made instead of starting over.
+  const [searchParams] = useSearchParams();
+  const [initialPlan] = useState(() => parseTripParams(searchParams));
+
+  const [destination, setDestination] = useState<Destination | null>(
+    () => initialPlan?.destination ?? null
+  );
+  const [origin, setOrigin] = useState<Origin | null>(() => initialPlan?.origin ?? null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>("idle");
 
-  const [dates, setDates] = useState<DateRange | undefined>(undefined);
+  const [dates, setDates] = useState<DateRange | undefined>(() => initialPlan?.dates);
   const [datesOpen, setDatesOpen] = useState(false);
 
-  const [adults, setAdults] = useState(2);
-  const [children, setChildren] = useState(0);
+  const [adults, setAdults] = useState(() => initialPlan?.adults ?? 2);
+  const [children, setChildren] = useState(() => initialPlan?.children ?? 0);
   const [travelersOpen, setTravelersOpen] = useState(false);
 
-  const [budget, setBudget] = useState("");
-  const [interests, setInterests] = useState<string[]>(["City break"]);
+  const [budget, setBudget] = useState(() => initialPlan?.budget ?? "");
+  const [interests, setInterests] = useState<string[]>(() =>
+    initialPlan && initialPlan.interests.length > 0 ? initialPlan.interests : ["City break"]
+  );
 
   const [error, setError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<RecentSearch[]>(() => readRecentSearches());
 
   const travelersRef = useRef<HTMLDivElement | null>(null);
   const datesRef = useRef<HTMLDivElement | null>(null);
@@ -188,6 +207,14 @@ export default function PlannerCard() {
       return;
     }
 
+    if (
+      origin.latitude === destination.latitude &&
+      origin.longitude === destination.longitude
+    ) {
+      setError("Start and destination are the same place. Choose a different one.");
+      return;
+    }
+
     const plan: TripPlan = {
       destination,
       origin,
@@ -198,7 +225,9 @@ export default function PlannerCard() {
       interests,
     };
 
-    navigate(buildTripUrl(plan));
+    const url = buildTripUrl(plan);
+    rememberSearch({ label: `${destination.name} from ${origin.label}`, url });
+    navigate(url);
   };
 
   return (
@@ -238,7 +267,10 @@ export default function PlannerCard() {
           <DestinationCombobox
             inputId="trip-planner-destination"
             selected={destination}
-            onSelect={setDestination}
+            onSelect={(next) => {
+              setDestination(next);
+              setError(null);
+            }}
             ariaLabel="Destination"
           />
         </FieldShell>
@@ -529,6 +561,62 @@ export default function PlannerCard() {
           );
         })}
       </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">
+        <span className="mr-1 text-[12px] font-semibold text-muted">Budget</span>
+
+        {BUDGET_PRESETS.map((preset) => {
+          const value = String(preset);
+          const active = budget === value;
+
+          return (
+            <button
+              key={preset}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setBudget(active ? "" : value)}
+              className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${
+                active
+                  ? "border-brand-100 bg-brand-50 text-brand-strong"
+                  : "border-line bg-surface text-body hover:border-brand-100 hover:text-brand-strong"
+              }`}
+            >
+              ${preset.toLocaleString()}
+            </button>
+          );
+        })}
+
+        <span className="text-[11.5px] text-faint">or type your own amount above</span>
+      </div>
+
+      {recent.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">
+          <span className="mr-1 text-[12px] font-semibold text-muted">Recent</span>
+
+          {recent.map((item) => (
+            <button
+              key={item.url}
+              type="button"
+              title={item.label}
+              onClick={() => navigate(item.url)}
+              className="max-w-[260px] truncate rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-body transition hover:border-brand-100 hover:text-brand-strong"
+            >
+              {item.label}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => {
+              clearRecentSearches();
+              setRecent([]);
+            }}
+            className="text-[11.5px] font-semibold text-muted underline hover:text-ink"
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="mt-2 rounded-lg bg-danger-50 px-3 py-2 text-[12px] font-medium text-danger">

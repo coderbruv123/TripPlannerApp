@@ -22,6 +22,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<HotelSearchCache> HotelSearchCaches => Set<HotelSearchCache>();
 
+    public DbSet<Recommendation> Recommendations => Set<Recommendation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -78,6 +80,20 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.Property(b => b.Category).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<Recommendation>(entity =>
+        {
+            entity.ToTable("Recommendations");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Name).HasMaxLength(200).IsRequired();
+            entity.Property(r => r.Subtitle).HasMaxLength(300);
+            entity.Property(r => r.Category).HasMaxLength(64).IsRequired();
+            entity.Property(r => r.Destination).HasMaxLength(200).IsRequired();
+            entity.Property(r => r.Rating).HasPrecision(3, 1);
+            entity.Property(r => r.Status).HasMaxLength(16).IsRequired();
+            entity.Property(r => r.ImageUrl).HasMaxLength(2048);
+            entity.HasIndex(r => new { r.Status, r.Category });
         });
 
         modelBuilder.Entity<HotelSearchCache>(entity =>

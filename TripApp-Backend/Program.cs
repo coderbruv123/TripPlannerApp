@@ -47,6 +47,14 @@ builder.Services.AddScoped<IJwtService, JwtService>();
 var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
     ?? throw new InvalidOperationException("JWT settings are missing.");
 
+// Refuse to start with a blank or short signing key. An empty key would make
+// every authenticated request fail with an opaque validation error.
+if (string.IsNullOrWhiteSpace(jwtSettings.Key) || jwtSettings.Key.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key must be at least 32 characters. Set it in appsettings.Development.json for local work or the Jwt__Key environment variable in production.");
+}
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -174,6 +182,22 @@ using (var scope = app.Services.CreateScope())
                 "PayloadJson" TEXT NOT NULL,
                 "FetchedAtUtc" TEXT NOT NULL,
                 "Source" TEXT NULL
+            );
+            """);
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS "Recommendations" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_Recommendations" PRIMARY KEY,
+                "Name" TEXT NOT NULL,
+                "Subtitle" TEXT NOT NULL,
+                "Category" TEXT NOT NULL,
+                "Destination" TEXT NOT NULL,
+                "Rating" TEXT NOT NULL,
+                "ReviewCount" INTEGER NOT NULL,
+                "Status" TEXT NOT NULL,
+                "ImageUrl" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "UpdatedAt" TEXT NOT NULL
             );
             """);
     }

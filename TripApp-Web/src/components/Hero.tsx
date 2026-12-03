@@ -1,14 +1,20 @@
-import { Check, Compass, MapPin, Route } from "lucide-react";
+import { Check, Route } from "lucide-react";
 
+import FoxMascot from "./FoxMascot";
 import PlannerCard from "./planner/PlannerCard";
 
 const HERO_PHOTO =
   "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1600&q=80";
 
+const FEATURE_PHOTO =
+  "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=80";
+
+const CHECKS = ["Free to plan", "No card needed", "Shareable trip links"];
+
 export default function Hero() {
   return (
     <section className="relative isolate overflow-hidden">
-      {/* Photo backdrop */}
+      {/* Photo backdrop, tinted toward the night-route navy so text stays readable */}
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-cover bg-center"
@@ -16,111 +22,88 @@ export default function Hero() {
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-r from-[#071621]/88 via-[#071621]/72 to-[#071621]/35"
+        className="absolute inset-0 bg-linear-to-r from-[#0d1f26]/95 via-[#0d1f26]/78 to-[#0d1f26]/40"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-canvas via-transparent to-[#071621]/20"
+        className="absolute inset-0 bg-linear-to-t from-canvas via-transparent to-[#0d1f26]/25"
       />
 
-      <div className="relative mx-auto grid max-w-[1320px] items-start gap-10 px-4 pb-12 pt-12 sm:px-6 lg:grid-cols-[1.15fr_.85fr] lg:gap-12 lg:pb-16 lg:pt-20">
+      <div className="relative mx-auto grid max-w-[1320px] items-center gap-12 px-5 pb-14 pt-14 sm:px-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-14 lg:pb-20 lg:pt-20">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.09em] text-[#A7EFE4] backdrop-blur">
-            <Compass className="h-3.5 w-3.5" />
-            Plan a trip
-          </span>
+          <FoxMascot pose="idle" size={92} className="-mb-2 -ml-2" />
 
-          <h1 className="mt-4 text-[clamp(2.4rem,4.6vw,3.6rem)] font-extrabold leading-[1.03] tracking-[-0.035em] text-white">
+          <h1 className="mt-3 text-[clamp(2.75rem,5.4vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.02em] text-white">
             Where to next?
           </h1>
 
-          <p className="mt-4 max-w-[46ch] text-[15.5px] leading-relaxed text-white/80">
-            Pick a place, a few dates and a budget. We compare routes, keep the
-            itinerary in one place, and say when a fare is missing instead of
-            inventing one.
+          <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-white/80">
+            Pick a place, your dates and a budget. We compare routes, keep the
+            day-by-day plan together, and show a fare only when we have a real one.
           </p>
 
-          <div className="mt-2">
+          <div className="mt-8">
             <PlannerCard />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-white/75">
-            {["Free to plan", "No card needed", "Shareable trip links"].map(
-              (item) => (
-                <span key={item} className="flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-[#5EEAD4]" />
-                  {item}
-                </span>
-              )
-            )}
-          </div>
+          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-white/75">
+            {CHECKS.map((item) => (
+              <li key={item} className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-[#5eead4]" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* Photo feature card */}
-        <div className="relative hidden min-h-[470px] lg:block" aria-hidden="true">
-          <div className="absolute inset-x-0 bottom-10 left-6 top-0 overflow-hidden rounded-[24px] border border-white/15 shadow-[var(--shadow-float)]">
+        {/* Route card: the page's one memorable image. The line draws once on load. */}
+        <div className="relative hidden lg:block" aria-hidden="true">
+          <div className="relative overflow-hidden rounded-[28px] border border-white/15 shadow-[var(--shadow-float)]">
             <img
-              src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=80"
+              src={FEATURE_PHOTO}
               alt=""
               loading="eager"
-              className="h-full w-full object-cover"
+              className="aspect-[4/5] w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#04161C]/85 via-[#04161C]/10 to-transparent" />
-            <div className="absolute inset-x-6 bottom-5 flex items-end justify-between gap-3 text-white">
-              <div>
-                <p className="text-[19px] font-bold tracking-[-0.02em]">
-                  One trip, one plan
-                </p>
-                <p className="text-[12.5px] text-white/75">
-                  Route · dates · travelers · budget
-                </p>
-              </div>
-              <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-semibold backdrop-blur">
-                Live routes
-              </span>
+            <div className="absolute inset-0 bg-linear-to-t from-[#0d1f26]/92 via-[#0d1f26]/20 to-transparent" />
+
+            <svg
+              viewBox="0 0 400 500"
+              className="absolute inset-0 h-full w-full"
+              fill="none"
+            >
+              <path
+                pathLength={1}
+                d="M86 380 C 150 370, 130 250, 210 230 S 300 150, 318 118"
+                stroke="#f28a3c"
+                strokeWidth={4}
+                strokeLinecap="round"
+                className="route-draw"
+              />
+              <circle cx="86" cy="380" r="9" fill="#f28a3c" />
+              <circle cx="318" cy="118" r="9" fill="#ffffff" stroke="#f28a3c" strokeWidth={4} />
+            </svg>
+
+            <div className="absolute inset-x-6 bottom-6 text-white">
+              <p className="font-display text-[24px] font-semibold leading-tight">
+                One trip, one plan
+              </p>
+              <p className="mt-1 text-[14px] text-white/75">
+                Route, dates, travelers and budget in a single place.
+              </p>
             </div>
           </div>
 
-          <div className="absolute -left-4 bottom-24 w-[196px] rounded-2xl border border-white/20 bg-surface/95 p-3 shadow-[var(--shadow-float)] backdrop-blur">
-            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
-              Budget guardrails
-            </p>
-            <p className="mt-0.5 text-[15px] font-bold text-ink">
-              Per traveler{" "}
-              <span className="text-[11.5px] font-medium text-muted">split</span>
-            </p>
-            <div className="mt-2 flex h-6 items-end gap-1">
-              {[10, 15, 12, 19, 17, 22, 24].map((height, index) => (
-                <i
-                  key={index}
-                  className={`block w-1.5 rounded-sm ${
-                    index < 5 ? "bg-brand-100" : "bg-line"
-                  }`}
-                  style={{ height }}
-                />
-              ))}
+          <div className="absolute -left-8 bottom-16 flex w-[218px] items-start gap-3 rounded-2xl bg-surface p-4 shadow-[var(--shadow-float)]">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand">
+              <Route className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <p className="text-[14px] font-semibold text-ink">Compare modes</p>
+              <p className="mt-0.5 text-[12.5px] leading-snug text-muted">
+                Drive, walk, cycle, bus and flights, side by side.
+              </p>
             </div>
-            <p className="mt-1.5 text-[11.5px] font-semibold text-brand-strong">
-              No surprise fares
-            </p>
-          </div>
-
-          <div className="absolute -right-2 bottom-2 w-[184px] rounded-2xl border border-white/20 bg-surface/95 p-3 shadow-[var(--shadow-float)] backdrop-blur">
-            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
-              Getting there
-            </p>
-            <div className="mt-1.5 flex items-center gap-2">
-              <Route className="h-4 w-4 text-brand" />
-              <div>
-                <p className="text-[13px] font-bold text-ink">Compare modes</p>
-                <p className="text-[11px] text-muted">Time, distance, fare</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="absolute right-10 top-6 flex items-center gap-1.5 rounded-full border border-white/20 bg-surface/95 px-2.5 py-1.5 text-[11px] font-semibold text-ink shadow-[var(--shadow-card)] backdrop-blur">
-            <MapPin className="h-3.5 w-3.5 text-brand" />
-            Any city you can name
           </div>
         </div>
       </div>

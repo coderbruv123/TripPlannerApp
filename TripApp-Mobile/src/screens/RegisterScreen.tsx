@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import HummingbirdLoader from '../components/HummingbirdLoader';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -8,7 +8,6 @@ import { radii, shadows, spacing, typography, useAppTheme, type ThemeColors } fr
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
-const HERO_IMAGE = 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80';
 
 export function RegisterScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
@@ -56,16 +55,19 @@ export function RegisterScreen({ navigation }: Props) {
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" bounces={false}>
-        <ImageBackground source={{ uri: HERO_IMAGE }} style={styles.heroImage} resizeMode="cover">
-          <View style={styles.heroOverlay} />
+        <View style={styles.heroWrapper}>
+          <View style={styles.heroBase} />
+          <View style={styles.heroGlow} />
+          <View style={styles.ridgeBack} />
+          <View style={styles.ridgeFront} />
           <SafeAreaView edges={['top']} style={styles.heroSafeArea}>
             <View style={styles.heroContent}>
               <View style={styles.brandBadge}><Text style={styles.brandBadgeText}>GET STARTED</Text></View>
-              <Text style={styles.heroTitle}>Create your travel profile</Text>
+              <Text style={styles.heroTitle}>Create your{`\n`}travel profile</Text>
               <Text style={styles.heroSubtitle}>Save trips, compare stays, and plan with confidence.</Text>
             </View>
           </SafeAreaView>
-        </ImageBackground>
+        </View>
 
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.formWrap}>
           <View style={styles.card}>
@@ -100,11 +102,12 @@ function createStyles(colors: ThemeColors) {
     heroImage: { minHeight: 240, justifyContent: 'flex-end' },
     heroOverlay: { ...{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }, backgroundColor: 'rgba(11, 20, 25, 0.45)' },
     heroSafeArea: { flex: 1, justifyContent: 'flex-end' },
+    foxCorner: { position: 'absolute', right: spacing.screenX, bottom: 30 },
     heroContent: { paddingHorizontal: spacing.screenX, paddingBottom: spacing.xxxl },
     brandBadge: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.24)', borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.pill, marginBottom: spacing.lg },
     brandBadgeText: { ...typography.overline, color: '#FFFFFF' },
-    heroTitle: { ...typography.display, fontSize: 32, lineHeight: 38, color: '#FFFFFF', marginBottom: spacing.sm },
-    heroSubtitle: { ...typography.body, color: 'rgba(255,255,255,0.88)' },
+    heroTitle: { ...typography.display, fontSize: 32, lineHeight: 38, color: '#FFFFFF', marginBottom: spacing.sm, maxWidth: '72%' },
+    heroSubtitle: { ...typography.body, color: 'rgba(255,255,255,0.88)', maxWidth: '72%' },
     formWrap: { paddingHorizontal: spacing.screenX, marginTop: -24, paddingBottom: spacing.xxxl },
     card: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.xl, borderWidth: 1, borderColor: colors.lineSoft, ...shadows.card },
     title: { ...typography.title, fontSize: 24, lineHeight: 30, color: colors.ink, marginBottom: spacing.xs },

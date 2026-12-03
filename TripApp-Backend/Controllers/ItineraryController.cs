@@ -81,7 +81,15 @@ public class ItineraryController : ControllerBase
         if (dto is null)
             return BadRequest("Request body is required.");
 
-        var stop = await _service.AddAsync(dto, userId, savedTripId);
+        ItineraryStop stop;
+        try
+        {
+            stop = await _service.AddAsync(dto, userId, savedTripId);
+        }
+        catch (ArgumentException ex)
+        {
+            return NotFound(ex.Message);
+        }
 
         return CreatedAtAction(
             nameof(Get),
@@ -102,7 +110,14 @@ public class ItineraryController : ControllerBase
         if (dto is null)
             return BadRequest("Request body is required.");
 
-        await _service.UpsertAsync(dto, userId, savedTripId);
+        try
+        {
+            await _service.UpsertAsync(dto, userId, savedTripId);
+        }
+        catch (ArgumentException ex)
+        {
+            return NotFound(ex.Message);
+        }
 
         // Return the current state so the client can re-render with the
         // latest DayIndex / Order / timestamps.
@@ -138,7 +153,14 @@ public class ItineraryController : ControllerBase
         if (dto is null || dto.OrderedIds == null || dto.OrderedIds.Length == 0)
             return BadRequest("OrderedIds are required.");
 
-        await _service.ReorderAsync(userId, savedTripId, dto.OrderedIds);
+        try
+        {
+            await _service.ReorderAsync(userId, savedTripId, dto.OrderedIds);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
 
         return NoContent();
     }

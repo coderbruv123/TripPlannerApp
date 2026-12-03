@@ -18,6 +18,8 @@ type BudgetBreakdownProps = {
   /** Travelers on the trip, for the total/per-person view toggle. */
   travelers?: number;
   onSaved?: (message: string) => void;
+  /** Saves the trip to the account, which unlocks the budget breakdown. */
+  onRequestSave?: () => void;
 };
 
 function money(value: number): string {
@@ -29,6 +31,7 @@ export default function BudgetBreakdown({
   totalBudget,
   travelers = 1,
   onSaved,
+  onRequestSave,
 }: BudgetBreakdownProps) {
   const [categories, setCategories] = useState<BudgetCategories>(
     emptyBudgetCategories
@@ -349,9 +352,20 @@ export default function BudgetBreakdown({
       </form>
 
       {!tripId ? (
-        <p className="mt-2 text-[11px] text-faint">
-          Save this trip to your account to store its budget breakdown.
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line bg-canvas px-3 py-2.5">
+          <p className="text-[11.5px] text-muted">
+            Save this trip to your account to track its budget by category.
+          </p>
+          {onRequestSave && (
+            <button
+              type="button"
+              onClick={onRequestSave}
+              className="inline-flex h-8 items-center rounded-lg bg-brand px-3 text-[12px] font-semibold text-white transition hover:bg-brand-strong"
+            >
+              Save trip to unlock
+            </button>
+          )}
+        </div>
       ) : !ready ? (
         <p className="mt-2 text-[11px] text-faint">
           Add entry unlocks once the saved breakdown loads successfully.

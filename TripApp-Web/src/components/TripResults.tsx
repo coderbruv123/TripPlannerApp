@@ -1,7 +1,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import MapGL, {
   Layer,
@@ -16,6 +16,7 @@ import type { Geometry } from "geojson";
 
 import {
   ArrowLeft,
+  ArrowLeftRight,
   BedDouble,
   Bike,
   Bookmark,
@@ -34,6 +35,7 @@ import {
   Plane,
   Plus,
   Route as RouteIcon,
+  Search,
   Share2,
   Star,
   TrainFront,
@@ -45,6 +47,7 @@ import {
 import HummingbirdLoader from "./HummingbirdLoader";
 
 import Navbar from "./Navbar";
+import PlannerCard from "./planner/PlannerCard";
 import BudgetBreakdown from "./BudgetBreakdown";
 import DestinationCombobox from "./planner/DestinationCombobox";
 
@@ -179,6 +182,14 @@ function readStops(plan: TripPlan | null, query: string): Record<number, AddedSt
 
 export default function TripResults() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [editingSearch, setEditingSearch] = useState(false);
+
+  // Close the inline editor once a new search has been applied.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEditingSearch(false);
+  }, [params]);
 
   const query = params.toString();
   const plan = useMemo(() => parseTripParams(params), [params]);
@@ -654,6 +665,37 @@ export default function TripResults() {
     mapRef.current.fitBounds(routeBounds, { padding: 70, duration: 600 });
   }, [routeBounds]);
 
+  /* Straight-line flight arc between the two airports, drawn when the
+     selected route is not already a flight, so the plane is always visible. */
+  const flightArc = useMemo<Geometry | null>(() => {
+    if (!plan || !flight?.available || isFlightRoute) return null;
+
+    const x0 = plan.origin.longitude;
+    const y0 = plan.origin.latitude;
+    const x1 = plan.destination.longitude;
+    const y1 = plan.destination.latitude;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+
+    if (dx === 0 && dy === 0) return null;
+
+    // Quadratic curve bowed to one side so it reads as a flight path.
+    const cx = (x0 + x1) / 2 - dy * 0.2;
+    const cy = (y0 + y1) / 2 + dx * 0.2;
+    const coordinates: Position[] = [];
+
+    for (let step = 0; step <= 48; step += 1) {
+      const t = step / 48;
+      const u = 1 - t;
+      coordinates.push([
+        u * u * x0 + 2 * u * t * cx + t * t * x1,
+        u * u * y0 + 2 * u * t * cy + t * t * y1,
+      ]);
+    }
+
+    return { type: "LineString", coordinates };
+  }, [plan, flight, isFlightRoute]);
+
   /* MapLibre only listens to window resizes. The workspace reflows on its
      own (panels, mobile sheet), so keep the canvas in sync with its box. */
   useEffect(() => {
@@ -714,6 +756,11 @@ export default function TripResults() {
   const [hotelReloadKey, setHotelReloadKey] = useState(0);
   const [hotelRefreshing, setHotelRefreshing] = useState(false);
   const [selectedHotelId, setSelectedHotelId] = useState<number | null>(null);
+  const [mapLayers, setMapLayers] = useState<Record<"flight" | "stays" | "stops", boolean>>({
+    flight: true,
+    stays: true,
+    stops: true,
+  });
 
   useEffect(() => {
     if (!plan || !destinationKey) {
@@ -1043,6 +1090,27 @@ export default function TripResults() {
 
   const planUrl = buildTripUrl(plan as TripPlan);
 
+  /* Rome2Rio-style swap: the destination becomes the start and vice versa. */
+  const swapTrip = () => {
+    navigate(
+      buildTripUrl({
+        ...(plan as TripPlan),
+        origin: {
+          label: plan.destination.name,
+          latitude: plan.destination.latitude,
+          longitude: plan.destination.longitude,
+          kind: "city",
+        },
+        destination: {
+          name: plan.origin.label,
+          country: "",
+          latitude: plan.origin.latitude,
+          longitude: plan.origin.longitude,
+        },
+      })
+    );
+  };
+
   /* ---------------- account itinerary sync ---------------- */
 
   // Resolve the account trip for this URL (auth or guest) so itinerary stops
@@ -1089,6 +1157,12 @@ export default function TripResults() {
       <Navbar />
 
       <div className="mx-auto max-w-[1560px] px-4 py-4 sm:px-6">
+        {editingSearch && (
+          <div className="mb-4">
+            <PlannerCard />
+          </div>
+        )}
+
         {/* trip header */}
         <div className="relative overflow-hidden rounded-[20px] border border-line shadow-[var(--shadow-card)]">
           <img
@@ -1106,6 +1180,26 @@ export default function TripResults() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
+
+            <button
+              type="button"
+              onClick={swapTrip}
+              aria-label="Swap start and destination"
+              title="Swap start and destination"
+              className="grid h-9 w-9 place-items-center rounded-lg border border-white/20 bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEditingSearch((open) => !open)}
+              aria-expanded={editingSearch}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/20"
+            >
+              <Search className="h-3.5 w-3.5" />
+              {editingSearch ? "Close" : "Edit search"}
+            </button>
 
             <div className="min-w-0">
               <h1 className="truncate text-[20px] font-bold tracking-[-0.02em] text-white sm:text-[22px]">
@@ -1605,7 +1699,33 @@ export default function TripResults() {
                 </Source>
               ) : null}
 
-              {nearbyHotels.map((hotel) => (
+              {flightArc && mapLayers.flight && (
+                <Source
+                  id="trip-flight-arc"
+                  type="geojson"
+                  data={{ type: "Feature", properties: {}, geometry: flightArc }}
+                >
+                  <Layer
+                    id="trip-flight-arc-casing"
+                    type="line"
+                    paint={{ "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.85 }}
+                    layout={{ "line-cap": "round", "line-join": "round" }}
+                  />
+                  <Layer
+                    id="trip-flight-arc-line"
+                    type="line"
+                    paint={{
+                      "line-color": "#2563EB",
+                      "line-width": 3,
+                      "line-opacity": 0.95,
+                      "line-dasharray": [2, 2],
+                    }}
+                    layout={{ "line-cap": "butt", "line-join": "round" }}
+                  />
+                </Source>
+              )}
+
+              {mapLayers.stays && nearbyHotels.map((hotel) => (
                 <Marker
                   key={`hotel-${hotel.id}`}
                   longitude={hotel.longitude}
@@ -1663,6 +1783,24 @@ export default function TripResults() {
                 );
               })()}
 
+              {mapLayers.stops &&
+                stopsForDay.map((stop, index) => (
+                  <Marker
+                    key={`stop-${stop.id}`}
+                    longitude={stop.longitude}
+                    latitude={stop.latitude}
+                    anchor="center"
+                  >
+                    <span
+                      className="grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-[#7A5AF8] text-[11px] font-bold text-white shadow-md"
+                      title={stop.name}
+                      aria-label={`Stop ${index + 1}: ${stop.name}`}
+                    >
+                      {index + 1}
+                    </span>
+                  </Marker>
+                ))}
+
               <Marker
                 longitude={plan.origin.longitude}
                 latitude={plan.origin.latitude}
@@ -1706,6 +1844,55 @@ export default function TripResults() {
                     : "No route selected"}
                 </p>
               </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Map layers"
+              className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-1.5"
+            >
+              {[
+                {
+                  key: "flight" as const,
+                  label: flight?.available ? "Flight" : "No flight",
+                  icon: Plane,
+                  disabled: !flight?.available,
+                },
+                {
+                  key: "stays" as const,
+                  label: `Stays${nearbyHotels.length ? ` · ${nearbyHotels.length}` : ""}`,
+                  icon: BedDouble,
+                  disabled: nearbyHotels.length === 0,
+                },
+                {
+                  key: "stops" as const,
+                  label: `Stops${stopsForDay.length ? ` · ${stopsForDay.length}` : ""}`,
+                  icon: CircleDot,
+                  disabled: stopsForDay.length === 0,
+                },
+              ].map((item) => {
+                const on = mapLayers[item.key];
+
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={item.disabled}
+                    onClick={() =>
+                      setMapLayers((current) => ({ ...current, [item.key]: !current[item.key] }))
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold shadow-[var(--shadow-card)] backdrop-blur transition disabled:opacity-45 ${
+                      on
+                        ? "border-brand bg-brand text-white"
+                        : "border-line bg-surface/95 text-muted"
+                    }`}
+                  >
+                    <item.icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
 
             <a
@@ -1927,9 +2114,16 @@ export default function TripResults() {
                             title={route.message ?? undefined}
                           >
                             {route.available
-                              ? `${formatDuration(route.durationMinutes)} · ${formatDistance(
-                                  route.distanceKm
-                                )}`
+                              ? [
+                                  formatDuration(route.durationMinutes),
+                                  formatDistance(route.distanceKm),
+                                  route.estimatedPrice != null
+                                    ? formatIndicativePrice(route.estimatedPrice)
+                                    : null,
+                                  route.provider?.trim() || null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")
                               : route.message ?? "This mode is unavailable for this route."}
                           </span>
 
@@ -2213,6 +2407,7 @@ export default function TripResults() {
             totalBudget={plan.budget}
             travelers={plan.adults + plan.children}
             onSaved={(message) => setToast(message)}
+            onRequestSave={() => void handleSave()}
           />
         </section>
 

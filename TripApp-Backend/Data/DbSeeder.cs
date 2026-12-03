@@ -20,12 +20,24 @@ public static class DbSeeder
         var email = (config["Seed:SuperAdmin:Email"] ?? "superadmin@tripplanner.local")
             .Trim()
             .ToLowerInvariant();
-        var password = config["Seed:SuperAdmin:Password"] ?? "SuperAdmin123!";
+        // No hard-coded fallback: a known default password on a live account
+        // is a security hole. Without a configured password the account is
+        // simply not created.
+        var password = config["Seed:SuperAdmin:Password"];
 
         var existing = await db.Users.FirstOrDefaultAsync(user => user.Email == email);
 
         if (existing is null)
         {
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                logger.LogWarning(
+                    "Seed:SuperAdmin:Password is not set, so {Email} was not created. " +
+                    "Set it in appsettings.Development.json or the Seed__SuperAdmin__Password variable.",
+                    email);
+                return;
+            }
+
             var hasher = new PasswordHasher<User>();
 
             var user = new User
