@@ -4,4 +4,4 @@ export { radii } from './radii';
 export { shadows } from './shadows';
 export { spacing } from './spacing';
 export { ThemeProvider, useAppTheme } from './ThemeContext';
-export { typography } from './typography';
+export { fontFamilies, typography } from './typography';

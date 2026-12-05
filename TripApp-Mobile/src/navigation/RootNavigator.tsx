@@ -1,17 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { FoxLoader } from '../components/FoxLoader';
+import { BookingConfirmationScreen } from '../screens/BookingConfirmationScreen';
+import { GetStartedScreen } from '../screens/GetStartedScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { ItineraryScreen } from '../screens/ItineraryScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { SavedTripsScreen } from '../screens/SavedTripsScreen';
+import { StayDetailsScreen } from '../screens/StayDetailsScreen';
 import { StaysScreen } from '../screens/StaysScreen';
 import { TripResultsScreen } from '../screens/TripResultsScreen';
-import { typography, useAppTheme } from '../theme';
+import { fontFamilies, useAppTheme } from '../theme';
 import type { MainTabParamList, RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -26,45 +31,39 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        headerStyle: { backgroundColor: colors.surface },
-        headerShadowVisible: false,
-        headerTintColor: colors.ink,
-        headerTitleStyle: { ...typography.bodyStrong, color: colors.ink },
-        tabBarActiveTintColor: colors.brandStrong,
-        tabBarInactiveTintColor: colors.muted,
         tabBarHideOnKeyboard: true,
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.lineSoft,
           borderTopWidth: 1,
-          height: 58 + bottomInset,
-          paddingTop: 6,
+          height: 68 + bottomInset,
+          paddingTop: 8,
           paddingBottom: bottomInset,
+          elevation: 0,
         },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-        tabBarItemStyle: { paddingVertical: 2 },
-        tabBarIcon: ({ color, focused, size }) => {
-          const iconSize = size ?? 22;
-          let iconName: keyof typeof Ionicons.glyphMap;
-          switch (route.name) {
-            case 'Home':
-              iconName = focused ? 'compass' : 'compass-outline';
-              break;
-            case 'SavedTrips':
-              iconName = focused ? 'bookmark' : 'bookmark-outline';
-              break;
-            case 'Stays':
-              iconName = focused ? 'bed' : 'bed-outline';
-              break;
-            case 'Profile':
-              iconName = focused ? 'person' : 'person-outline';
-              break;
-            default:
-              iconName = 'ellipse-outline';
-          }
-          return <Ionicons name={iconName} size={iconSize} color={color} />;
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontFamily: fontFamilies.label,
+          marginTop: 2,
         },
-        sceneStyle: { backgroundColor: colors.canvas },
+        tabBarIcon: ({ focused, color }) => {
+          const icon =
+            route.name === 'Home'
+              ? focused ? 'compass' : 'compass-outline'
+              : route.name === 'SavedTrips'
+                ? focused ? 'bookmark' : 'bookmark-outline'
+                : route.name === 'Stays'
+                  ? focused ? 'bed' : 'bed-outline'
+                  : focused ? 'person' : 'person-outline';
+          return (
+            <View style={{ alignItems: 'center' }}>
+              <View style={{ width: 24, height: 3, borderRadius: 999, backgroundColor: focused ? colors.brand : 'transparent', marginBottom: 4 }} />
+              <Ionicons name={icon as never} size={24} color={color} />
+            </View>
+          );
+        },
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Trip Planner' }} />
@@ -75,41 +74,30 @@ function MainTabs() {
   );
 }
 
-function BootstrappingScreen() {
-  return <FoxLoader fullScreen size={150} label="Getting things ready…" />;
-}
-
 export function RootNavigator() {
-  const { colors } = useAppTheme();
   const { isLoggedIn, isBootstrapping } = useAuth();
 
   if (isBootstrapping) {
-    return <BootstrappingScreen />;
+    return <FoxLoader fullScreen label="Loading your account..." />;
   }
 
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerShadowVisible: false,
-        headerTintColor: colors.ink,
-        headerTitleStyle: { ...typography.bodyStrong, color: colors.ink },
-        headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: colors.canvas },
-      }}
-    >
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
       {isLoggedIn ? (
         <>
-          <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
-          <Stack.Screen name="TripResults" component={TripResultsScreen} options={{ title: 'Trip Results' }} />
+          <Stack.Screen name="Main" component={MainTabs} />
+          <Stack.Screen name="TripResults" component={TripResultsScreen} />
+          <Stack.Screen name="StayDetails" component={StayDetailsScreen} />
+          <Stack.Screen name="BookingConfirmation" component={BookingConfirmationScreen} />
+          <Stack.Screen name="Itinerary" component={ItineraryScreen} />
         </>
       ) : (
         <>
-          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create Account' }} />
+          <Stack.Screen name="GetStarted" component={GetStartedScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="Register" component={RegisterScreen} />
         </>
       )}
     </Stack.Navigator>
   );
 }
-

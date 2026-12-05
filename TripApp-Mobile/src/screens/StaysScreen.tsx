@@ -1,35 +1,30 @@
 import { useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  ImageBackground,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { searchDestinations } from '../api/destinations';
+import { searchHotels, type HotelResult } from '../api/hotels';
 import { FoxLoader } from '../components/FoxLoader';
 import { FoxState } from '../components/FoxState';
-import { searchHotels, type HotelResult } from '../api/hotels';
-import { radii, shadows, spacing, typography, useAppTheme, type ThemeColors } from '../theme';
+import FoxMascot from '../components/FoxMascot';
+import { fontFamilies, radii, spacing, useAppTheme, type ThemeColors } from '../theme';
+import type { RootStackParamList } from '../navigation/types';
 
-type Filter = 'All' | 'Hotels' | 'Apartments' | 'Hostels' | 'Top rated';
-const FILTERS: Filter[] = ['All', 'Hotels', 'Apartments', 'Hostels', 'Top rated'];
+type Filter = 'All' | 'Hotels' | 'Guesthouses' | 'Lodges' | 'Top rated';
+const FILTERS: Filter[] = ['All', 'Hotels', 'Guesthouses', 'Lodges', 'Top rated'];
+type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 function matchesFilter(hotel: HotelResult, filter: Filter): boolean {
   const type = (hotel.type ?? '').toLowerCase();
   switch (filter) {
     case 'Hotels':
       return type.includes('hotel') || type.includes('motel');
-    case 'Apartments':
-      return type.includes('apartment') || type.includes('guest');
-    case 'Hostels':
-      return type.includes('hostel');
+    case 'Guesthouses':
+      return type.includes('guest') || type.includes('apartment') || type.includes('hostel');
+    case 'Lodges':
+      return type.includes('lodge') || type.includes('resort') || type.includes('chalet');
     case 'Top rated':
       return (hotel.stars ?? 0) >= 4;
     default:
@@ -37,366 +32,223 @@ function matchesFilter(hotel: HotelResult, filter: Filter): boolean {
   }
 }
 
-function typeLabel(type: string | null): string {
-  if (!type) return 'Stay';
-  const label = type.replace(/_/g, ' ');
-  return label.charAt(0).toUpperCase() + label.slice(1);
+function formatDistance(km: number) {
+  if (km < 1) return `${Math.round(km * 1000)} m away`;
+  return `${km.toFixed(1)} km away`;
 }
 
 export function StaysScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-
+  const navigation = useNavigation<Nav>();
   const [query, setQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<Filter>('All');
+  const [suggestions, setSuggestions] = useState<Array<{ name: string; country: string; latitude: number; longitude: number }>>([]);
+  const [selected, setSelected] = useState<{ name: string; country: string; latitude: number; longitude: number } | null>(null);
+  const [hotels, setHotels] = useState<HotelResult[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
-  const [hotels, setHotels] = useState<HotelResult[] | null>(null);
-  // Ignore results from an older search when the user searches again quickly.
-  const requestId = useRef(0);
+  const [searched, setSearched] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<Filter>('All');
+  const [favorites, setFavorites] = useState<Record<number, boolean>>({});
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const onSearch = async () => {
-    const text = query.trim();
-    if (text.length < 2) {
-      setError('Enter a city to search for stays.');
-      return;
-    }
+  const onChangeQuery = (text: string) => {
+    setQuery(text);
+    setSelected(null);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (text.trim().length < 2) { setSuggestions([]); return; }
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const res = await searchDestinations(text.trim());
+        setSuggestions(res.map((d) => ({ name: d.name, country: d.country, latitude: d.latitude, longitude: d.longitude })).slice(0, 6));
+      } catch {
+        setSuggestions([]);
+      }
+    }, 280);
+  };
 
-    const id = ++requestId.current;
+  const onSelectDestination = async (dest: { name: string; country: string; latitude: number; longitude: number }) => {
+    setSelected(dest);
+    setQuery(`${dest.name}, ${dest.country}`);
+    setSuggestions([]);
     setLoading(true);
     setError(null);
-    setNotice(null);
-
+    setSearched(true);
     try {
-      const matches = await searchDestinations(text);
-      if (id !== requestId.current) return;
-
-      const city = matches[0];
-      if (!city) {
-        setHotels(null);
-        setPlace(null);
-        setError(`No place found for "${text}". Try another spelling.`);
-        return;
-      }
-
-      const response = await searchHotels({
-        latitude: city.latitude,
-        longitude: city.longitude,
-        radiusKm: 10,
-        limit: 12,
-      });
-      if (id !== requestId.current) return;
-
-      setPlace(`${city.name}${city.country ? `, ${city.country}` : ''}`);
-      setHotels(response.hotels);
-      setNotice(response.notice ?? (response.stale ? 'Showing saved results; live data was unavailable.' : null));
+      const res = await searchHotels({ latitude: dest.latitude, longitude: dest.longitude, radiusKm: 12, limit: 12 });
+      setHotels(res.hotels);
+      setNotice(res.notice ?? null);
+      setStale(res.stale === true);
     } catch (err) {
-      if (id !== requestId.current) return;
-      setHotels(null);
-      setError(err instanceof Error ? err.message : 'Could not load stays. Please try again.');
+      setError(err instanceof Error ? err.message : 'Could not load stays.');
+      setHotels([]);
+      setNotice(null);
+      setStale(false);
     } finally {
-      if (id === requestId.current) setLoading(false);
+      setLoading(false);
     }
   };
 
-  const visible = (hotels ?? []).filter((hotel) => matchesFilter(hotel, activeFilter));
+  const visibleHotels = useMemo(() => hotels.filter((h) => matchesFilter(h, activeFilter)), [hotels, activeFilter]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+    <View style={styles.root}>
+      <SafeAreaView edges={['top']} style={styles.headerSafe}>
         <View style={styles.header}>
-          <View style={styles.eyebrowBadge}>
-            <Text style={styles.eyebrowText}>STAYS</Text>
+          <View style={{ flex: 1, paddingRight: 56 }}>
+            <Text style={styles.title}>Stays {selected ? `in ${selected.name}` : 'finder'}</Text>
+            <Text style={styles.subtitle}>{selected ? `Find places near ${selected.name}, ${selected.country}` : 'Search a destination to find nearby stays'}</Text>
           </View>
-          <Text style={styles.title}>Find your stay</Text>
-          <Text style={styles.subtitle}>
-            Search a city to see nearby hotels, apartments and hostels from OpenStreetMap.
-          </Text>
+          <View style={styles.fennBadge}><FoxMascot pose="idle" size={52} decorative /></View>
         </View>
+      </SafeAreaView>
 
-        <View style={styles.searchCard}>
-          <Text style={styles.label}>Where are you staying?</Text>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.searchWrap}>
+          <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
           <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Try Rome, Lisbon or Kathmandu"
-            placeholderTextColor={colors.faint}
             style={styles.searchInput}
-            returnKeyType="search"
-            onSubmitEditing={onSearch}
-            autoCorrect={false}
+            value={query}
+            onChangeText={onChangeQuery}
+            placeholder="Search a city or area"
+            placeholderTextColor={colors.muted}
           />
-          <Pressable
-            accessibilityRole="button"
-            disabled={loading}
-            onPress={onSearch}
-            style={({ pressed }) => [styles.searchButton, pressed && styles.searchButtonPressed, loading && styles.dim]}
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color={colors.onBrand} />
-            ) : (
-              <Text style={styles.searchButtonText}>Search stays</Text>
-            )}
-          </Pressable>
+          {query ? (
+            <Pressable onPress={() => { setQuery(''); setSuggestions([]); setSelected(null); setHotels([]); setSearched(false); setError(null); }} style={styles.clearBtn}>
+              <Ionicons name="close-circle" size={18} color={colors.muted} />
+            </Pressable>
+          ) : null}
         </View>
 
-        {loading ? <FoxLoader label="Looking for stays…" size={110} /> : null}
-        {error ? <FoxState pose="sleeping" title="No stays to show" message={error} /> : null}
-        {!loading && !error && !hotels ? (
-          <FoxState
-            pose="idle"
-            title="Where to next?"
-            message="Search a city above to see nearby hotels, apartments and hostels."
-          />
+        {suggestions.length > 0 ? (
+          <View style={styles.suggestions}>
+            {suggestions.map((s, idx) => (
+              <Pressable key={`${s.name}-${s.country}-${idx}`} style={({ pressed }) => [styles.suggestionRow, pressed && { backgroundColor: colors.brand50 }]} onPress={() => void onSelectDestination(s)}>
+                <Text style={styles.suggestionName}>{s.name}</Text>
+                <Text style={styles.suggestionMeta}>{s.country}</Text>
+              </Pressable>
+            ))}
+          </View>
         ) : null}
-        {notice ? (
-          <View style={styles.messageBox}>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {FILTERS.map((f) => {
+            const active = f === activeFilter;
+            return (
+              <Pressable key={f} onPress={() => setActiveFilter(f)} style={[styles.chip, active ? styles.chipActive : styles.chipIdle]}>
+                <Text style={[styles.chipText, active ? styles.chipTextActive : styles.chipTextIdle]}>{f}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {stale && notice ? (
+          <View style={styles.noticeBox}>
             <Text style={styles.noticeText}>{notice}</Text>
           </View>
         ) : null}
 
-        {hotels ? (
-          <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-              {FILTERS.map((filter) => {
-                const selected = filter === activeFilter;
-                return (
-                  <Pressable
-                    key={filter}
-                    style={[styles.filterChip, selected && styles.filterChipSelected]}
-                    onPress={() => setActiveFilter(filter)}
-                  >
-                    <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>{filter}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+        {loading ? <FoxLoader label={`Finding stays near ${selected?.name ?? 'your destination'}...`} /> : null}
+        {!loading && error ? <FoxState pose="sleeping" title="Couldn't load stays" message={error} actionLabel="Try again" onAction={() => { if (selected) void onSelectDestination(selected); }} /> : null}
+        {!loading && !error && searched && visibleHotels.length === 0 ? <FoxState pose="sleeping" title="No stays found" message={hotels.length > 0 ? 'Try a different filter.' : 'Try another destination or a wider area.'} /> : null}
 
-            <Text style={styles.resultsCaption}>
-              {visible.length} stay{visible.length === 1 ? '' : 's'} near {place}
-            </Text>
-
-            {visible.length === 0 ? (
-              <FoxState
-                pose="sleeping"
-                title="No stays match"
-                message="Try a different filter or a nearby city."
-              />
-            ) : null}
-
-            <View style={styles.list}>
-              {visible.map((hotel) => (
-                <View key={hotel.id} style={styles.card}>
-                  {hotel.imageUrl ? (
-                    <ImageBackground
-                      source={{ uri: hotel.imageUrl }}
-                      style={styles.image}
-                      imageStyle={styles.imageRadius}
-                      resizeMode="cover"
-                    >
-                      <View style={styles.imageBadge}>
-                        <Text style={styles.imageBadgeText}>{typeLabel(hotel.type)}</Text>
-                      </View>
-                    </ImageBackground>
-                  ) : (
-                    <View style={[styles.image, styles.imagePlaceholder]}>
-                      <Ionicons name="bed-outline" size={36} color={colors.brandStrong} />
-                      <Text style={styles.placeholderLabel}>{typeLabel(hotel.type)}</Text>
-                    </View>
-                  )}
-
-                  <View style={styles.cardBody}>
-                    <View style={styles.cardTopRow}>
-                      <View style={styles.cardTitleWrap}>
-                        <Text style={styles.cardTitle}>{hotel.name}</Text>
-                        {hotel.address ? <Text style={styles.cardLocation}>{hotel.address}</Text> : null}
-                      </View>
-                      {hotel.stars ? (
-                        <View style={styles.ratingBadge}>
-                          <Text style={styles.ratingText}>{'★'.repeat(Math.min(5, hotel.stars))}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <Text style={styles.reviews}>{hotel.distanceKm.toFixed(1)} km from the city center</Text>
-
-                    <View style={styles.cardFooter}>
-                      <View>
-                        {/* The provider has no fares, so never show a made-up or zero price. */}
-                        <Text style={styles.price}>
-                          {hotel.estimatedPricePerNight && hotel.estimatedPricePerNight > 0
-                            ? `~${Math.round(hotel.estimatedPricePerNight)} / night`
-                            : 'Price not available'}
-                        </Text>
-                        <Text style={styles.priceCaption}>Check the stay's website for rates</Text>
-                      </View>
-                      {hotel.website ? (
-                        <Pressable
-                          accessibilityRole="link"
-                          style={({ pressed }) => [styles.detailsButton, pressed && styles.detailsButtonPressed]}
-                          onPress={() => void Linking.openURL(hotel.website!)}
-                        >
-                          <Text style={styles.detailsButtonText}>Website</Text>
-                        </Pressable>
-                      ) : hotel.phone ? (
-                        <Pressable
-                          accessibilityRole="link"
-                          style={({ pressed }) => [styles.detailsButton, pressed && styles.detailsButtonPressed]}
-                          onPress={() => void Linking.openURL(`tel:${hotel.phone}`)}
-                        >
-                          <Text style={styles.detailsButtonText}>Call</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
+        {!loading && !error && visibleHotels.map((hotel) => {
+          const fav = !!favorites[hotel.id];
+          return (
+            <View key={hotel.id} style={styles.card}>
+              <View style={styles.imageWrap}>
+                {hotel.imageUrl ? (
+                  <Image source={{ uri: hotel.imageUrl }} style={styles.image} resizeMode="cover" />
+                ) : (
+                  <View style={[styles.image, styles.imageFallback]}>
+                    <Ionicons name="bed-outline" size={28} color={colors.muted} />
                   </View>
+                )}
+                <View style={styles.imageOverlay} />
+                {hotel.stars ? (
+                  <View style={styles.ratingBadge}>
+                    <Ionicons name="star" size={12} color="#F28A3C" />
+                    <Text style={styles.ratingText}>{hotel.stars.toFixed(1)}</Text>
+                  </View>
+                ) : null}
+                <Pressable onPress={() => setFavorites((p) => ({ ...p, [hotel.id]: !p[hotel.id] }))} style={styles.favBtn} accessibilityRole="button" accessibilityLabel={fav ? 'Remove favorite' : 'Favorite'}>
+                  <Ionicons name={fav ? 'heart' : 'heart-outline'} size={20} color={fav ? '#F28A3C' : colors.ink} />
+                </Pressable>
+              </View>
+              <View style={styles.cardBody}>
+                <Text style={styles.hotelName}>{hotel.name}</Text>
+                <Text style={styles.hotelMeta}>{[hotel.type || 'Stay', formatDistance(hotel.distanceKm)].join(' · ')}</Text>
+                {hotel.address ? <Text style={styles.hotelAddress} numberOfLines={1}>{hotel.address}</Text> : null}
+                <View style={styles.cardFooter}>
+                  <Text style={styles.priceText}>
+                    {hotel.estimatedPricePerNight != null ? <><Text style={styles.priceValue}>${Math.round(hotel.estimatedPricePerNight)}</Text> / night</> : 'Price not available'}
+                  </Text>
+                  <Pressable onPress={() => navigation.navigate('StayDetails', { hotel, destinationName: selected?.name })} style={({ pressed }) => [styles.viewBtn, pressed && { backgroundColor: '#E4E9E7' }]}>
+                    <Text style={styles.viewBtnText}>View stay</Text>
+                  </Pressable>
                 </View>
-              ))}
+              </View>
             </View>
-          </>
+          );
+        })}
+
+        {!searched && !loading ? (
+          <View style={styles.idle}>
+            <FoxMascot pose="sleeping" size={140} decorative />
+            <Text style={styles.idleText}>Search a place to see nearby stays.</Text>
+          </View>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.canvas },
-    container: { flex: 1, backgroundColor: colors.canvas },
-    content: { paddingHorizontal: spacing.screenX, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
-    header: { marginBottom: spacing.xl },
-    eyebrowBadge: {
-      alignSelf: 'flex-start',
-      backgroundColor: colors.brand50,
-      borderColor: colors.brand100,
-      borderWidth: 1,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs + 2,
-      borderRadius: radii.pill,
-      marginBottom: spacing.lg,
-    },
-    eyebrowText: { ...typography.overline, color: colors.brandStrong },
-    title: { ...typography.title, color: colors.ink, marginBottom: spacing.sm },
-    subtitle: { ...typography.body, color: colors.body },
-    searchCard: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.lg,
-      padding: spacing.lg,
-      borderWidth: 1,
-      borderColor: colors.lineSoft,
-      marginBottom: spacing.lg,
-      ...shadows.soft,
-    },
-    label: { ...typography.label, color: colors.ink, marginBottom: spacing.sm },
-    searchInput: {
-      backgroundColor: colors.canvas,
-      borderWidth: 1,
-      borderColor: colors.line,
-      borderRadius: radii.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: 14,
-      fontSize: 16,
-      color: colors.ink,
-      marginBottom: spacing.md,
-    },
-    searchButton: {
-      minHeight: 46,
-      borderRadius: radii.md,
-      backgroundColor: colors.brand,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    searchButtonPressed: { backgroundColor: colors.brandStrong },
-    searchButtonText: { ...typography.bodyStrong, color: colors.onBrand },
-    dim: { opacity: 0.7 },
-    messageBox: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.md,
-      borderWidth: 1,
-      borderColor: colors.line,
-      padding: spacing.md,
-      marginBottom: spacing.md,
-    },
-    errorText: { ...typography.caption, color: colors.danger, lineHeight: 20 },
-    noticeText: { ...typography.caption, color: colors.body, lineHeight: 20 },
-    filterRow: { gap: spacing.sm, paddingBottom: spacing.lg },
-    filterChip: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radii.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.line,
-    },
-    filterChipSelected: { backgroundColor: colors.brand50, borderColor: colors.brand100 },
-    filterChipText: { ...typography.caption, color: colors.body, fontWeight: '600' },
-    filterChipTextSelected: { color: colors.brandStrong },
-    resultsCaption: { ...typography.caption, color: colors.muted, marginBottom: spacing.md },
-    list: { gap: spacing.md },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.lg,
-      overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: colors.lineSoft,
-      ...shadows.soft,
-    },
-    image: { height: 150, padding: spacing.md },
-    imagePlaceholder: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.brand50,
-      gap: spacing.xs,
-    },
-    placeholderLabel: { ...typography.caption, color: colors.brandStrong, fontWeight: '700' },
-    imageRadius: { borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
-    imageBadge: {
-      alignSelf: 'flex-start',
-      backgroundColor: 'rgba(11,20,25,0.45)',
-      borderColor: 'rgba(255,255,255,0.25)',
-      borderWidth: 1,
-      paddingHorizontal: spacing.sm + 2,
-      paddingVertical: spacing.xs,
-      borderRadius: radii.pill,
-    },
-    imageBadgeText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
-    cardBody: { padding: spacing.lg },
-    cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xs },
-    cardTitleWrap: { flex: 1 },
-    cardTitle: { ...typography.bodyStrong, fontSize: 17, color: colors.ink, marginBottom: 2 },
-    cardLocation: { ...typography.caption, color: colors.muted },
-    ratingBadge: {
-      alignSelf: 'flex-start',
-      backgroundColor: colors.canvas,
-      borderWidth: 1,
-      borderColor: colors.line,
-      paddingHorizontal: spacing.sm + 2,
-      paddingVertical: spacing.xs,
-      borderRadius: radii.pill,
-    },
-    ratingText: { fontSize: 12, fontWeight: '700', color: colors.accent },
-    reviews: { ...typography.caption, color: colors.body, marginBottom: spacing.lg },
-    cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
-    price: { ...typography.bodyStrong, color: colors.ink },
-    priceCaption: { ...typography.caption, color: colors.muted },
-    detailsButton: {
-      minHeight: 44,
-      paddingHorizontal: spacing.lg,
-      borderRadius: radii.md,
-      backgroundColor: colors.brand50,
-      borderWidth: 1,
-      borderColor: colors.brand100,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    detailsButtonPressed: { opacity: 0.9 },
-    detailsButtonText: { ...typography.label, color: colors.brandStrong },
+    root: { flex: 1, backgroundColor: colors.canvas },
+    headerSafe: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: 'rgba(188,201,197,0.6)' },
+    header: { paddingHorizontal: spacing.screenX, paddingTop: 10, paddingBottom: 16 },
+    fennBadge: { position: 'absolute', right: spacing.screenX, top: 6 },
+    title: { color: colors.ink, fontSize: 20, lineHeight: 28, fontFamily: fontFamilies.headline },
+    subtitle: { color: colors.muted, fontSize: 13, lineHeight: 18, fontFamily: fontFamilies.body, marginTop: 4 },
+    content: { padding: spacing.screenX, gap: 14, paddingBottom: 32 },
+    searchWrap: { position: 'relative', justifyContent: 'center' },
+    searchIcon: { position: 'absolute', left: 14, zIndex: 1 },
+    searchInput: { minHeight: 52, borderRadius: radii.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingLeft: 42, paddingRight: 40, color: colors.ink, fontSize: 16, fontFamily: fontFamilies.body },
+    clearBtn: { position: 'absolute', right: 12, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+    suggestions: { backgroundColor: colors.surface, borderRadius: radii.md, borderWidth: 1, borderColor: colors.lineSoft, overflow: 'hidden' },
+    suggestionRow: { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.lineSoft, flexDirection: 'row', gap: 8 },
+    suggestionName: { color: colors.ink, fontSize: 14, fontFamily: fontFamilies.label },
+    suggestionMeta: { color: colors.muted, fontSize: 13, fontFamily: fontFamilies.body },
+    chips: { gap: 8, paddingVertical: 2 },
+    chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+    chipActive: { backgroundColor: colors.brand },
+    chipIdle: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+    chipText: { fontSize: 13, fontFamily: fontFamilies.label },
+    chipTextActive: { color: '#FFFFFF' },
+    chipTextIdle: { color: colors.body },
+    noticeBox: { backgroundColor: '#FEF3E2', borderRadius: radii.md, padding: 12, borderWidth: 1, borderColor: '#FCD9A1' },
+    noticeText: { color: '#934700', fontSize: 13, fontFamily: fontFamilies.body },
+    card: { backgroundColor: colors.surface, borderRadius: radii.xl, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(188,201,197,0.6)', shadowColor: '#0C1B33', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+    imageWrap: { height: 190, backgroundColor: '#EAEFEC' },
+    image: { width: '100%', height: '100%' },
+    imageFallback: { alignItems: 'center', justifyContent: 'center' },
+    imageOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.10)' },
+    ratingBadge: { position: 'absolute', left: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.95)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+    ratingText: { color: colors.ink, fontSize: 12, fontFamily: fontFamilies.label },
+    favBtn: { position: 'absolute', top: 10, right: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center' },
+    cardBody: { padding: 16, gap: 4 },
+    hotelName: { color: colors.ink, fontSize: 16, fontFamily: fontFamilies.title },
+    hotelMeta: { color: colors.muted, fontSize: 13, fontFamily: fontFamilies.body },
+    hotelAddress: { color: colors.muted, fontSize: 12, fontFamily: fontFamilies.body },
+    cardFooter: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    priceText: { color: colors.muted, fontSize: 13, fontFamily: fontFamilies.body, flex: 1 },
+    priceValue: { color: colors.ink, fontSize: 16, fontFamily: fontFamilies.title },
+    viewBtn: { minHeight: 40, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#E4E9E7', alignItems: 'center', justifyContent: 'center' },
+    viewBtnText: { color: colors.ink, fontSize: 13, fontFamily: fontFamilies.label },
+    idle: { alignItems: 'center', paddingVertical: 24, gap: 8 },
+    idleText: { color: colors.muted, fontSize: 13, fontFamily: fontFamilies.body },
   });
 }

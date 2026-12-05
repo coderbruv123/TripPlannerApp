@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, LinearGradient, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import HummingbirdLoader from '../components/HummingbirdLoader';
+import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
-import { radii, shadows, spacing, typography, useAppTheme, type ThemeColors } from '../theme';
+import FoxMascot from '../components/FoxMascot';
+import HummingbirdLoader from '../components/HummingbirdLoader';
+import { fontFamilies, radii, spacing, useAppTheme, type ThemeColors } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
-// LinearGradient isn't a RN core component — use View with a gradient simulation via style.
-// If expo-linear-gradient is installed it can be swapped in; for now we use a layered View approach.
-import { StyleSheet as RNStyleSheet } from 'react-native';
-
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
+const BG = 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80';
 
 export function LoginScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
@@ -19,6 +18,7 @@ export function LoginScreen({ navigation }: Props) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,16 +28,12 @@ export function LoginScreen({ navigation }: Props) {
       setError('Please enter your email and password.');
       return;
     }
-    if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
       await login(trimmedEmail, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.');
+      setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {
       setLoading(false);
     }
@@ -45,252 +41,112 @@ export function LoginScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        bounces={false}
-      >
-        {/* Hero — layered gradient simulation */}
-        <View style={styles.hero}>
-          {/* Deep navy base */}
-          <View style={styles.heroBase} />
-          {/* Teal glow at bottom */}
-          <View style={styles.heroGlow} />
-          {/* Mountain silhouette SVG-style shapes */}
-          <View style={styles.mountainBack} />
-          <View style={styles.mountainFront} />
-
-          <SafeAreaView edges={['top']} style={styles.heroSafeArea}>
-            <View style={styles.heroContent}>
-              <View style={styles.brandBadge}>
-                <Text style={styles.brandBadgeText}>TRIPPLANNER</Text>
+      <ImageBackground source={{ uri: BG }} style={styles.bg} resizeMode="cover">
+        <View style={styles.overlay} />
+        <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+          <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bounces={false}>
+              <View style={styles.topBar}>
+                <Pressable onPress={() => navigation.navigate('GetStarted')} style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel="Back">
+                  <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+                </Pressable>
+                <Text style={styles.brand}>TripPlanner</Text>
               </View>
-              <Text style={styles.heroTitle}>Your next{'\n'}journey starts{'\n'}here</Text>
-              <Text style={styles.heroSubtitle}>
-                Discover places, compare routes,{'\n'}and travel beautifully.
-              </Text>
-            </View>
-          </SafeAreaView>
-        </View>
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.formWrap}
-        >
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Welcome back</Text>
-            <Text style={styles.cardSubtitle}>Sign in to pick up where you left off.</Text>
-
-            {error ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
+              <View style={styles.heroBlock}>
+                <FoxMascot pose="idle" size={96} decorative />
+                <Text style={styles.title}>Welcome back</Text>
+                <Text style={styles.subtitle}>Fenn kept your trips warm.</Text>
               </View>
-            ) : null}
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor={colors.placeholder}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                autoComplete="email"
-                style={styles.input}
-                editable={!loading}
-              />
-            </View>
+              <View style={styles.card}>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Email</Text>
+                  <View style={styles.inputWrap}>
+                    <Ionicons name="mail-outline" size={18} color={colors.muted} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      value={email}
+                      onChangeText={setEmail}
+                      placeholder="you@email.com"
+                      placeholderTextColor={colors.muted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                      textContentType="emailAddress"
+                    />
+                  </View>
+                </View>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Password</Text>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Enter your password"
-                placeholderTextColor={colors.placeholder}
-                secureTextEntry
-                textContentType="password"
-                autoComplete="password"
-                style={styles.input}
-                editable={!loading}
-                onSubmitEditing={handleLogin}
-                returnKeyType="go"
-              />
-            </View>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Password</Text>
+                  <View style={styles.inputWrap}>
+                    <Ionicons name="lock-closed-outline" size={18} color={colors.muted} style={styles.inputIcon} />
+                    <TextInput
+                      style={[styles.input, { paddingRight: 44 }]}
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="••••••••"
+                      placeholderTextColor={colors.muted}
+                      secureTextEntry={!showPassword}
+                      textContentType="password"
+                    />
+                    <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.eyeBtn} accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                      <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+                    </Pressable>
+                  </View>
+                </View>
 
-            <Pressable style={styles.forgotAction} onPress={() => {}} disabled={loading}>
-              <Text style={styles.forgotText}>Forgot password?</Text>
-            </Pressable>
+                {error ? <Text style={styles.error}>{error}</Text> : null}
 
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && !loading && styles.primaryButtonPressed,
-                loading && styles.buttonDisabled,
-              ]}
-              onPress={handleLogin}
-              disabled={loading}
-            >
-              {loading ? (
-                <HummingbirdLoader size={26} color={colors.onBrand} />
-              ) : (
-                <Text style={styles.primaryButtonText}>Sign in</Text>
-              )}
-            </Pressable>
-          </View>
+                <Pressable
+                  style={({ pressed }) => [styles.primaryButton, pressed && !loading && { backgroundColor: colors.brandStrong, transform: [{ scale: 0.98 }] }, loading && styles.primaryButtonDisabled]}
+                  onPress={handleLogin}
+                  disabled={loading}
+                  accessibilityRole="button"
+                >
+                  {loading ? <HummingbirdLoader size={20} /> : <Text style={styles.primaryButtonText}>Sign in</Text>}
+                </Pressable>
+              </View>
 
-          <Pressable
-            style={styles.secondaryAction}
-            onPress={() => navigation.navigate('Register')}
-            disabled={loading}
-          >
-            <Text style={styles.secondaryActionText}>
-              New to TripPlanner?{' '}
-              <Text style={styles.secondaryActionLink}>Create an account</Text>
-            </Text>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </ScrollView>
+              <Pressable onPress={() => navigation.navigate('Register')} style={styles.footerLink} accessibilityRole="button">
+                <Text style={styles.footerText}>New here? <Text style={styles.footerAccent}>Create account</Text></Text>
+              </Pressable>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </ImageBackground>
     </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.canvas },
-    scrollContent: { flexGrow: 1 },
-
-    // Hero
-    hero: { minHeight: 320, position: 'relative', overflow: 'hidden' },
-    heroBase: {
-      position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
-      backgroundColor: colors.heroStart,
-    },
-    heroGlow: {
-      position: 'absolute', bottom: 0, left: 0, right: 0, height: '60%',
-      backgroundColor: colors.heroEnd,
-      opacity: 0.55,
-    },
-    mountainBack: {
-      position: 'absolute', bottom: 30, left: -20, right: -20,
-      height: 120,
-      backgroundColor: colors.heroStart,
-      opacity: 0.7,
-      borderTopLeftRadius: 90,
-      borderTopRightRadius: 60,
-      transform: [{ scaleX: 1.3 }],
-    },
-    mountainFront: {
-      position: 'absolute', bottom: 0, left: -10, right: -10,
-      height: 80,
-      backgroundColor: colors.heroStart,
-      borderTopLeftRadius: 60,
-      borderTopRightRadius: 100,
-      transform: [{ scaleX: 1.1 }],
-    },
-    heroSafeArea: { flex: 1 },
-    heroContent: {
-      paddingHorizontal: spacing.screenX,
-      paddingTop: spacing.xl,
-      paddingBottom: 56,
-    },
-    brandBadge: {
-      alignSelf: 'flex-start',
-      backgroundColor: 'rgba(255,255,255,0.14)',
-      borderColor: 'rgba(255,255,255,0.22)',
-      borderWidth: 1,
-      paddingHorizontal: 14,
-      paddingVertical: 5,
-      borderRadius: radii.pill,
-      marginBottom: spacing.lg,
-    },
-    brandBadgeText: { ...typography.overline, color: '#FFFFFF' },
-    heroTitle: {
-      fontSize: 36,
-      lineHeight: 44,
-      fontWeight: '700',
-      color: '#FFFFFF',
-      marginBottom: spacing.sm,
-    },
-    heroSubtitle: {
-      ...typography.body,
-      color: 'rgba(255,255,255,0.80)',
-    },
-
-    // Form
-    formWrap: {
-      paddingHorizontal: spacing.screenX,
-      marginTop: -28,
-      paddingBottom: spacing.xxxl,
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: radii.xl,
-      padding: spacing.xl,
-      borderWidth: 1,
-      borderColor: colors.lineSoft,
-      shadowColor: colors.cardShadow,
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 1,
-      shadowRadius: 24,
-      elevation: 8,
-    },
-    cardTitle: {
-      fontSize: 24,
-      lineHeight: 30,
-      fontWeight: '700',
-      color: colors.ink,
-      marginBottom: spacing.xs,
-    },
-    cardSubtitle: { ...typography.body, color: colors.body, marginBottom: spacing.xl },
-    errorBox: {
-      backgroundColor: 'rgba(217,45,32,0.08)',
-      borderColor: 'rgba(217,45,32,0.28)',
-      borderWidth: 1,
-      borderRadius: radii.md,
-      padding: spacing.md,
-      marginBottom: spacing.lg,
-    },
-    errorText: { ...typography.caption, color: colors.danger, lineHeight: 20 },
-    field: { marginBottom: spacing.lg },
-    label: { ...typography.label, color: colors.ink, marginBottom: spacing.sm },
-    input: {
-      backgroundColor: colors.canvas,
-      borderWidth: 1,
-      borderColor: colors.line,
-      borderRadius: radii.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: 14,
-      fontSize: 16,
-      color: colors.ink,
-    },
-    forgotAction: {
-      alignSelf: 'flex-end',
-      marginBottom: spacing.lg,
-      minHeight: 44,
-      justifyContent: 'center',
-    },
-    forgotText: { ...typography.label, color: colors.brand },
-    primaryButton: {
-      backgroundColor: colors.brand,
-      borderRadius: radii.md,
-      minHeight: 52,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    primaryButtonPressed: { backgroundColor: colors.brandStrong },
-    buttonDisabled: { opacity: 0.65 },
-    primaryButtonText: { ...typography.bodyStrong, color: colors.onBrand },
-    secondaryAction: {
-      marginTop: spacing.xl,
-      alignItems: 'center',
-      minHeight: 44,
-      justifyContent: 'center',
-    },
-    secondaryActionText: { ...typography.body, color: colors.body, fontSize: 15 },
-    secondaryActionLink: { color: colors.brand, fontWeight: '700' },
+    root: { flex: 1, backgroundColor: '#0C1B33' },
+    bg: { flex: 1 },
+    overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(12,27,51,0.45)' },
+    safe: { flex: 1 },
+    flex: { flex: 1 },
+    content: { paddingHorizontal: spacing.screenX, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: 20, flexGrow: 1, justifyContent: 'space-between' },
+    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(12,27,51,0.65)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+    brand: { color: 'rgba(255,255,255,0.9)', fontSize: 14, fontFamily: fontFamilies.label },
+    heroBlock: { alignItems: 'center', gap: 6, paddingTop: 8 },
+    title: { color: '#FFFFFF', fontSize: 30, lineHeight: 36, fontFamily: fontFamilies.display, textAlign: 'center' },
+    subtitle: { color: 'rgba(255,255,255,0.9)', fontSize: 16, lineHeight: 24, fontFamily: fontFamilies.body, textAlign: 'center' },
+    card: { backgroundColor: colors.surface, borderRadius: radii.xl, padding: spacing.xl, gap: spacing.lg, borderWidth: 1, borderColor: 'rgba(188,201,197,0.6)', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+    field: { gap: 6 },
+    label: { color: colors.ink, fontSize: 13, fontFamily: fontFamilies.label },
+    inputWrap: { position: 'relative', justifyContent: 'center' },
+    inputIcon: { position: 'absolute', left: 12, zIndex: 1 },
+    input: { minHeight: 52, borderRadius: radii.md, borderWidth: 1, borderColor: colors.line, backgroundColor: '#F0F5F2', paddingLeft: 40, paddingRight: 14, color: colors.ink, fontSize: 16, fontFamily: fontFamilies.body },
+    eyeBtn: { position: 'absolute', right: 10, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+    error: { color: colors.danger, fontSize: 13, fontFamily: fontFamilies.body },
+    primaryButton: { marginTop: 4, minHeight: 52, borderRadius: radii.md, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+    primaryButtonDisabled: { opacity: 0.65 },
+    primaryButtonText: { color: colors.onBrand, fontSize: 15, fontFamily: fontFamilies.label },
+    footerLink: { alignItems: 'center', paddingVertical: 8 },
+    footerText: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontFamily: fontFamilies.body },
+    footerAccent: { color: colors.mint, fontFamily: fontFamilies.label },
   });
 }
