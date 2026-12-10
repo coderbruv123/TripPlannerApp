@@ -72,20 +72,6 @@ export const getMe = async (): Promise<AuthUser> => {
   return response.data;
 };
 
-export const refreshAccessToken = async (): Promise<AuthResponse> => {
-  const refreshToken = getRefreshToken();
-  const response = await api.post<AuthResult<AuthResponse>>(
-    "/auth/refresh",
-    { refreshToken }
-  );
-
-  if (!response.data.success || !response.data.data) {
-    throw new Error(response.data.message || "Refresh failed");
-  }
-
-  return response.data.data;
-};
-
 export const revokeRefreshToken = async (): Promise<void> => {
   const refreshToken = getRefreshToken();
   if (!refreshToken) return;
