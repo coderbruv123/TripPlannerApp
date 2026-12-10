@@ -770,6 +770,7 @@ export default function TripResults() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     setHotelRefreshing(true);
 
     searchHotels({
@@ -777,6 +778,7 @@ export default function TripResults() {
       longitude: plan.destination.longitude,
       radiusKm: 8,
       limit: 4,
+      signal: controller.signal,
     })
       .then((result) => {
         if (!cancelled) {
@@ -825,6 +827,7 @@ export default function TripResults() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [plan, destinationKey, hotelReloadKey]);
 
