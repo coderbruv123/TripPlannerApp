@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Plane } from "lucide-react";
 import api from "./../api/axiosInstance";
 import { persistAuth } from "../api/authUtils";
-import { migrateGuestTripsToAccount } from "../utils/tripStore";
+import { migrateGuestTripsToAccount, resetSavedTripsStore } from "../utils/tripStore";
 
 interface LoginResponse {
   errorCode?: string;
@@ -41,6 +41,9 @@ export default function Login() {
         password,
       });
       const data = response.data.data;
+
+      // New session: clear any previous user's in-memory trip cache.
+      resetSavedTripsStore();
 
       // Store JWT tokens + user info
       persistAuth({

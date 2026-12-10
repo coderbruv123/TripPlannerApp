@@ -16,6 +16,7 @@ import {
   clearItineraryStops,
 } from "../api/itinerary";
 import { getToken } from "../api/authUtils";
+import { LOGOUT_EVENT } from "./authEvents";
 import type { Destination, SavedTrip } from "../types/trip";
 import type { ItineraryStop } from "../types/trip";
 
@@ -60,6 +61,19 @@ let isLoaded = false;
 
 function isAuthed(): boolean {
   return Boolean(getToken());
+}
+
+/** Reset in-memory trip cache (used on logout/login/user change). */
+export function resetSavedTripsStore(): void {
+  cachedTrips = [];
+  isLoaded = false;
+  notifySavedTripsChanged();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener(LOGOUT_EVENT, () => {
+    resetSavedTripsStore();
+  });
 }
 
 async function refresh(): Promise<void> {
