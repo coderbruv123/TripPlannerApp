@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plane } from "lucide-react";
-import api from "./../api/axiosInstance";
-
-interface RegisterResponse {
-  errorCode?: string;
-  message?: string;
-  success: boolean;
-}
+import { getAuthErrorMessage, register } from "../api/auth";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -26,25 +20,21 @@ export default function Register() {
     setLoading(true);
 
     try {
-      await api.post<RegisterResponse>("/auth/register", {
+      const result = await register({
         username: fullName.trim(),
         email,
         password,
       });
 
+      if (!result.success) {
+        setError(result.message || "Unable to create account. Please try again.");
+        return;
+      }
+
       navigate("/login", { replace: true });
     } catch (err: unknown) {
       console.error("Registration failed:", err);
-
-      const axiosError = err as {
-        response?: { data?: { message?: string } };
-      };
-
-      if (axiosError.response?.data?.message) {
-        setError(axiosError.response.data.message);
-      } else {
-        setError("Unable to create account. Please try again.");
-      }
+      setError(getAuthErrorMessage(err, "Unable to create account. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -239,4 +229,3 @@ export default function Register() {
     </div>
   );
 }
-

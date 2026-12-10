@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import api from "./axiosInstance";
 import type { AuthUser } from "./authUtils";
 import { getRefreshToken } from "./authUtils";
@@ -51,6 +52,19 @@ export interface UpdateProfilePayload {
   address?: string;
   occupation?: string;
   location?: string;
+}
+
+export function getAuthErrorMessage(error: unknown, fallback: string): string {
+  if (isAxiosError(error)) {
+    const data = error.response?.data as { message?: string; errors?: unknown } | undefined;
+    const message = typeof data?.message === "string" ? data.message.trim() : "";
+    if (message) return message;
+
+    if (error.response?.status === 401) return "Invalid email or password.";
+    if (error.response?.status === 400) return "Please check your details and try again.";
+    if (!error.response) return "Couldn't reach the server. Check your connection and try again.";
+  }
+  return fallback;
 }
 
 export const login = async (

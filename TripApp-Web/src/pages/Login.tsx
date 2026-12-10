@@ -1,24 +1,9 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plane } from "lucide-react";
-import api from "./../api/axiosInstance";
+import { getAuthErrorMessage, login } from "../api/auth";
 import { persistAuth } from "../api/authUtils";
 import { migrateGuestTripsToAccount, resetSavedTripsStore } from "../utils/tripStore";
-
-interface LoginResponse {
-  errorCode?: string;
-  message?: string;
-  success: boolean;
-  data: {
-    token: string;
-    refreshToken: string;
-    userId: string;
-    email?: string;
-    username?: string;
-    role?: string;
-  };
-}
 
 export default function Login() {
   const navigate = useNavigate();
@@ -36,11 +21,13 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const response = await api.post<LoginResponse>("/auth/login", {
-        email,
-        password,
-      });
-      const data = response.data.data;
+      const result = await login({ email, password });
+      if (!result.success || !result.data?.token) {
+        setError(result.message || "Unable to sign in. Please try again.");
+        return;
+      }
+
+      const data = result.data;
 
       // New session: clear any previous user's in-memory trip cache.
       resetSavedTripsStore();
@@ -64,25 +51,12 @@ export default function Login() {
 
       // Admins (Admin and SuperAdmin) go to the admin dashboard, everyone else home
       navigate(
-        data.role === "Admin" || data.role === "SuperAdmin"
-          ? "/admin/dashboard"
-          : "/",
+        data.role === "Admin" || data.role === "SuperAdmin" ? "/admin/dashboard" : "/",
         { replace: true }
       );
-    } catch (error: unknown) {
-      console.error("Login failed:", error);
-
-      const axiosError = error as {
-        response?: { status?: number; data?: { message?: string } };
-      };
-
-      if (axiosError.response?.status === 401) {
-        setError("Invalid email or password.");
-      } else if (axiosError.response?.data?.message) {
-        setError(axiosError.response.data.message);
-      } else {
-        setError("Unable to sign in. Please try again.");
-      }
+    } catch (err: unknown) {
+      console.error("Login failed:", err);
+      setError(getAuthErrorMessage(err, "Unable to sign in. Please try again."));
     } finally {
       setLoading(false);
     }
