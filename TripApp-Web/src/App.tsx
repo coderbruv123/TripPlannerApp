@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 
 import Home from "./pages/Home";
 import TripResults from "./components/TripResults";
@@ -14,6 +14,8 @@ import UsersPage from "./pages/Admin/Userpage";
 import Recommendations from "./pages/Admin/Recommendations";
 import SavedTripsPage from "./pages/SavedTripsPage";
 import StaysPage from "./pages/StaysPage";
+import StayDetailsPage from "./pages/StayDetailsPage";
+import NotFound from "./pages/NotFound";
 import { LOGOUT_EVENT } from "./utils/authEvents";
 
 /**
@@ -52,6 +54,7 @@ export default function App() {
           <Route path="/trip" element={<TripResults />} />
           <Route path="/saved-trips" element={<SavedTripsPage />} />
           <Route path="/stays" element={<StaysPage />} />
+          <Route path="/stays/view" element={<StayDetailsPage />} />
           <Route path="/profile" element={<TripPlannerAccountSettings />} />
         </Route>
 
@@ -64,7 +67,7 @@ export default function App() {
         </Route>
 
         {/* Unknown routes */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
 
       </Routes>
     </BrowserRouter>
