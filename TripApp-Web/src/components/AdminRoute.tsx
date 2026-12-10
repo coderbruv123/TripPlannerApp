@@ -13,18 +13,16 @@ function isAdminRole(role: string | undefined | null): boolean {
 }
 
 export default function AdminRoute() {
-  const [status, setStatus] = useState<Status>("checking");
+  const [status, setStatus] = useState<Status>(() => (isLoggedIn() ? "checking" : "unauthenticated"));
   const [role, setRole] = useState<string>("User");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!isLoggedIn()) {
-      setStatus("unauthenticated");
       return;
     }
 
     let cancelled = false;
-    setStatus("checking");
 
     getMe()
       .then((me) => {
@@ -88,7 +86,7 @@ export default function AdminRoute() {
           </p>
           <button
             type="button"
-            onClick={() => setAttempt((n) => n + 1)}
+            onClick={() => { setStatus("checking"); setAttempt((n) => n + 1); }}
             className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-brand-strong"
           >
             <RefreshCw className="h-4 w-4" />

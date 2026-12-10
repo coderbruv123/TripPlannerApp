@@ -14,17 +14,15 @@ function isConfirmedAuthFailure(error: unknown): boolean {
 }
 
 export default function ProtectedRoute() {
-  const [status, setStatus] = useState<AuthStatus>("checking");
+  const [status, setStatus] = useState<AuthStatus>(() => (isLoggedIn() ? "checking" : "unauthenticated"));
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!isLoggedIn()) {
-      setStatus("unauthenticated");
       return;
     }
 
     let cancelled = false;
-    setStatus("checking");
 
     getMe()
       .then((me) => {
@@ -88,7 +86,7 @@ export default function ProtectedRoute() {
           </p>
           <button
             type="button"
-            onClick={() => setAttempt((n) => n + 1)}
+            onClick={() => { setStatus("checking"); setAttempt((n) => n + 1); }}
             className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-brand-strong"
           >
             <RefreshCw className="h-4 w-4" />

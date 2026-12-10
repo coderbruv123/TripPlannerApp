@@ -30,15 +30,13 @@ function paramsKey(p: UseHotelsParams): string {
 export function useHotels(params: UseHotelsParams): State {
   const [state, setState] = useState<State>({ data: null, loading: false, error: null });
   const key = paramsKey(params);
+  const enabled = params.enabled !== false;
+  const hasCoords = typeof params.latitude === "number" && typeof params.longitude === "number";
+  const hasQuery = Boolean(params.q && params.q.trim());
+  const active = enabled && (hasCoords || hasQuery);
 
   useEffect(() => {
-    const enabled = params.enabled !== false;
-    const hasCoords = typeof params.latitude === "number" && typeof params.longitude === "number";
-    const hasQuery = Boolean(params.q && params.q.trim());
-    if (!enabled || (!hasCoords && !hasQuery)) {
-      setState({ data: null, loading: false, error: null });
-      return;
-    }
+    if (!active) return;
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
@@ -64,7 +62,8 @@ export function useHotels(params: UseHotelsParams): State {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [key, params.debounceMs]);
+  }, [active, key, params.debounceMs, params.latitude, params.longitude, params.limit, params.q, params.radiusKm]);
 
+  if (!active) return { data: null, loading: false, error: null };
   return state;
 }

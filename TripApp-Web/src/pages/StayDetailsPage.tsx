@@ -73,7 +73,7 @@ export default function StayDetailsPage() {
   const hasCoords = Number.isFinite(latParam) && Number.isFinite(lonParam);
   const parsedId = idParam !== null && idParam !== "" && Number.isFinite(Number(idParam)) ? Number(idParam) : null;
 
-  const [hotel, setHotel] = useState<HotelResult | null>(stateHotel ?? null);
+  const [fetchedHotel, setFetchedHotel] = useState<HotelResult | null>(null);
   const [loading, setLoading] = useState<boolean>(!stateHotel && hasCoords);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -82,22 +82,9 @@ export default function StayDetailsPage() {
   }, []);
 
   useEffect(() => {
-    if (stateHotel) {
-      setHotel(stateHotel);
-      setLoading(false);
-      setLoadError(null);
-      return;
-    }
-
-    if (!hasCoords) {
-      setHotel(null);
-      setLoading(false);
-      return;
-    }
+    if (stateHotel || !hasCoords) return;
 
     const controller = new AbortController();
-    setLoading(true);
-    setLoadError(null);
 
     searchHotels({
       latitude: latParam,
@@ -111,14 +98,12 @@ export default function StayDetailsPage() {
         const match = result.hotels.find((candidate) =>
           matchesHotel(candidate, { id: parsedId, name: nameParam, lat: latParam, lon: lonParam })
         );
-        setHotel(match ?? null);
-        if (!match) {
-          setLoadError(result.notice ?? null);
-        }
+        setFetchedHotel(match ?? null);
+        setLoadError(match ? null : (result.notice ?? null));
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setHotel(null);
+        setFetchedHotel(null);
         setLoadError(err instanceof Error ? err.message : "Could not load stay details.");
       })
       .finally(() => {
@@ -128,6 +113,8 @@ export default function StayDetailsPage() {
     return () => controller.abort();
   }, [stateHotel, hasCoords, latParam, lonParam, parsedId, nameParam]);
 
+  const hotel = stateHotel ?? fetchedHotel;
+  const showLoading = loading && !hotel;
   const description = useMemo(() => (hotel ? buildDescription(hotel) : ""), [hotel]);
 
   return (
@@ -144,7 +131,7 @@ export default function StayDetailsPage() {
           Back to results
         </button>
 
-        {loading ? (
+        {showLoading ? (
           <div className="mt-6 rounded-[24px] border border-line bg-surface px-6 py-12 text-center shadow-[var(--shadow-card)]">
             <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-line border-t-brand" aria-hidden="true" />
             <p className="mt-4 text-[14px] font-semibold text-ink">Loading stay details...</p>
