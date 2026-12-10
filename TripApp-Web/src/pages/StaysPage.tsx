@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   BedDouble,
   ExternalLink,
@@ -16,6 +17,7 @@ import DestinationCombobox from "../components/planner/DestinationCombobox";
 import { searchHotels, type HotelResult } from "../api/hotels";
 import type { Destination } from "../types/trip";
 import { formatDistance, formatPrice } from "../utils/format";
+import { stayDetailsPath } from "../utils/stayUrl";
 
 type SearchState = {
   key: string;
@@ -47,6 +49,7 @@ function staysStatus(state: SearchState | null): {
 }
 
 export default function StaysPage() {
+  const navigate = useNavigate();
   const [destination, setDestination] = useState<Destination | null>(null);
   const [radiusKm, setRadiusKm] = useState(10);
   const [filterText, setFilterText] = useState("");
@@ -94,17 +97,24 @@ export default function StaysPage() {
     }
 
     const key = searchKey(destination, radiusKm);
-    let cancelled = false;
-    setRefreshing(true);
+    // Avoid refetching for identical params (unless a manual reload is requested).
+    if (state?.key === key && !state.error && reloadKey === 0) {
+      return;
+    }
 
-    searchHotels({
-      latitude: destination.latitude,
-      longitude: destination.longitude,
-      radiusKm,
-      limit: 12,
-    })
-      .then((result) => {
-        if (!cancelled) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setRefreshing(true);
+
+      searchHotels({
+        latitude: destination.latitude,
+        longitude: destination.longitude,
+        radiusKm,
+        limit: 12,
+        signal: controller.signal,
+      })
+        .then((result) => {
+          if (controller.signal.aborted) return;
           setState({
             key,
             hotels: result.hotels,
@@ -113,10 +123,9 @@ export default function StaysPage() {
             stale: result.stale === true,
             cached: result.cached === true || result.stale === true,
           });
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
           setState((prev) => {
             const prevActive = prev !== null && prev.key === key ? prev : null;
             // On refresh failure, keep previous results visible with an inline error.
@@ -141,14 +150,15 @@ export default function StaysPage() {
                   : "Open stay data is temporarily unavailable. Please try again in a moment.",
             };
           });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setRefreshing(false);
-      });
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setRefreshing(false);
+        });
+    }, 400);
 
     return () => {
-      cancelled = true;
+      controller.abort();
+      clearTimeout(timer);
     };
   }, [destination, radiusKm, reloadKey]);
 
@@ -415,7 +425,11 @@ export default function StaysPage() {
               {visibleHotels.map((hotel) => (
                 <article
                   key={hotel.id}
-                  className="flex flex-col rounded-[18px] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-brand-100"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => navigate(stayDetailsPath(hotel), { state: { hotel } })}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(stayDetailsPath(hotel), { state: { hotel } }); } }}
+                  className="flex cursor-pointer flex-col rounded-[18px] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-brand-100"
                 >
                   <div className="flex items-start gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand">
@@ -461,6 +475,7 @@ export default function StaysPage() {
                       {hotel.phone && (
                         <a
                           href={`tel:${hotel.phone}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted transition hover:border-brand-100 hover:text-brand-strong"
                           aria-label={`Call ${hotel.name}`}
                           title="Call"
@@ -473,12 +488,16 @@ export default function StaysPage() {
                           href={hotel.website}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-brand-100 hover:text-brand-strong"
                         >
                           Website
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       )}
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-[11.5px] font-semibold text-brand-strong">
+                        View details
+                      </span>
                     </div>
                   </div>
                 </article>

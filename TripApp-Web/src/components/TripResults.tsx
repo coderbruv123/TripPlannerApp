@@ -81,6 +81,7 @@ import {
   addStopToTrip,
   deleteStopFromTrip,
 } from "../utils/tripStore";
+import { stayDetailsPath } from "../utils/stayUrl";
 import { getToken } from "../api/authUtils";
 import { toggleTheme, useTheme } from "../utils/theme";
 
@@ -2549,7 +2550,11 @@ export default function TripResults() {
                 {nearbyHotels.map((hotel) => (
                   <div
                     key={hotel.id}
-                    className="flex min-w-0 flex-col rounded-xl border border-line bg-canvas px-3 py-2.5"
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => navigate(stayDetailsPath(hotel), { state: { hotel } })}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(stayDetailsPath(hotel), { state: { hotel } }); } }}
+                    className="flex min-w-0 cursor-pointer flex-col rounded-xl border border-line bg-canvas px-3 py-2.5 transition hover:border-brand-100 hover:bg-surface"
                   >
                     <div className="flex items-start gap-2">
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand">
@@ -2587,17 +2592,21 @@ export default function TripResults() {
                         <span className="font-normal text-muted"> /night</span>
                       </span>
 
-                      {hotel.website && (
-                        <a
-                          href={hotel.website}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label={`Website for ${hotel.name}`}
-                          className="text-brand-strong hover:underline"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-[10.5px] font-semibold text-brand-strong">View</span>
+                        {hotel.website && (
+                          <a
+                            href={hotel.website}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Website for ${hotel.name}`}
+                            className="text-brand-strong hover:underline"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </span>
                     </div>
                   </div>
                 ))}

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Clock, ExternalLink, MapPin, Star } from "lucide-react";
+import { ArrowRight, Clock, MapPin, Star } from "lucide-react";
 
 import { searchHotels, type HotelResult } from "../api/hotels";
+import { stayDetailsPath } from "../utils/stayUrl";
 import HummingbirdLoader from "./HummingbirdLoader";
 
 type PopularCity = { name: string; lat: number; lng: number };
@@ -40,18 +41,11 @@ function writeCache(payload: CachePayload) {
   }
 }
 
-function mapsUrl(h: HotelResult) {
-  const q = encodeURIComponent(`${h.name} ${h.address ?? ""}`.trim());
-  return `https://www.google.com/maps/search/?api=1&query=${q}`;
-}
-
 function HotelCard({ hotel }: { hotel: HotelResult }) {
-  const href = hotel.website || mapsUrl(hotel);
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
+    <Link
+      to={stayDetailsPath(hotel)}
+      state={{ hotel }}
       className="group flex flex-col overflow-hidden rounded-[18px] border border-line bg-surface shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-brand-100 hover:shadow-[var(--shadow-float)]"
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-canvas">
@@ -74,8 +68,8 @@ function HotelCard({ hotel }: { hotel: HotelResult }) {
             </span>
           )}
         </div>
-        <div className="absolute right-2.5 top-2.5 rounded-md bg-surface/90 p-1.5 text-muted backdrop-blur">
-          <ExternalLink className="h-3.5 w-3.5" />
+        <div className="absolute right-2.5 top-2.5 rounded-md bg-surface/90 px-2 py-1 text-[10px] font-semibold text-muted backdrop-blur">
+          View
         </div>
       </div>
 
@@ -106,10 +100,10 @@ function HotelCard({ hotel }: { hotel: HotelResult }) {
           <p className="text-[13px] font-semibold text-muted">
             {hotel.estimatedPricePerNight != null ? `$${hotel.estimatedPricePerNight} /night` : "Price unavailable"}
           </p>
-          <span className="text-[12px] font-semibold text-brand-strong group-hover:underline">View</span>
+          <span className="text-[12px] font-semibold text-brand-strong group-hover:underline">View details</span>
         </div>
       </div>
-    </a>
+    </Link>
   );
 }
 
