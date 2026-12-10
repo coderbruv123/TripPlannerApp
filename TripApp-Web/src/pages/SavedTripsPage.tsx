@@ -16,7 +16,7 @@ import {
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import { clearSavedTrips, listSavedTrips, loadSavedTrips, removeSavedTrip, subscribeSavedTripsChanged } from "../utils/tripStore";
+import { clearAllSavedTrips, listSavedTrips, loadSavedTrips, removeSavedTrip, subscribeSavedTripsChanged } from "../utils/tripStore";
 import { formatSavedRange, travellersLabel } from "../utils/format";
 import { savedTripUrl } from "../utils/tripUrl";
 import type { SavedTrip } from "../types/trip";
@@ -138,6 +138,8 @@ export default function SavedTripsPage() {
   const [query, setQuery] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [sort, setSort] = useState<SortKey>("recent");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
 
   const countries = useMemo(
     () => new Set(trips.map((trip) => trip.country).filter(Boolean)),
@@ -197,14 +199,27 @@ export default function SavedTripsPage() {
   }, [trips, query, timeFilter, sort]);
 
   const remove = async (id: string) => {
-    const trips = await removeSavedTrip(id);
-    setTrips(trips);
+    setActionError(null);
+    try {
+      const next = await removeSavedTrip(id);
+      setTrips(next);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not remove the saved trip. Please try again.");
+    }
   };
 
-  const clearAll = () => {
-    if (!window.confirm("Remove every saved trip from this browser?")) return;
-
-    setTrips(clearSavedTrips());
+  const clearAll = async () => {
+    if (!window.confirm("Remove every saved trip from your account? This cannot be undone.")) return;
+    setActionError(null);
+    setClearing(true);
+    try {
+      const next = await clearAllSavedTrips();
+      setTrips(next);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not clear saved trips. Please try again.");
+    } finally {
+      setClearing(false);
+    }
   };
 
   const hasFilters = query.trim().length > 0 || timeFilter !== "all";
@@ -328,14 +343,21 @@ export default function SavedTripsPage() {
           {trips.length > 0 && (
             <button
               type="button"
-              onClick={clearAll}
-              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold text-muted transition hover:bg-danger-50 hover:text-danger"
+              onClick={() => void clearAll()}
+              disabled={clearing}
+              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold text-muted transition hover:bg-danger-50 hover:text-danger disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Clear all
+              {clearing ? "Clearing..." : "Clear all"}
             </button>
           )}
         </div>
+
+        {actionError && (
+          <div className="mt-3 rounded-xl border border-danger/20 bg-danger-50 px-3 py-2 text-[12.5px] text-danger" role="alert">
+            {actionError}
+          </div>
+        )}
 
         <p className="mt-3 text-[12px] text-muted" aria-live="polite">
           Showing {visible.length} of {trips.length} saved {trips.length === 1 ? "trip" : "trips"}
