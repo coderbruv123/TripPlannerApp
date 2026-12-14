@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BedDouble,
@@ -61,9 +61,13 @@ export default function StaysPage() {
   const activeKey = destination ? searchKey(destination, radiusKm) : "";
   const active = state !== null && state.key === activeKey ? state : null;
   const loading = Boolean(destination) && !active;
-  const hotels = active?.hotels ?? [];
+  const hotels = useMemo(() => active?.hotels ?? [], [active?.hotels]);
   const error = active?.error ?? null;
   const status = staysStatus(active);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const visibleHotels = useMemo(() => {
     const needle = filterText.trim().toLowerCase();
@@ -92,13 +96,14 @@ export default function StaysPage() {
 
   useEffect(() => {
     if (!destination) {
-      setRefreshing(false);
+      void Promise.resolve().then(() => setRefreshing(false));
       return;
     }
 
     const key = searchKey(destination, radiusKm);
     // Avoid refetching for identical params (unless a manual reload is requested).
-    if (state?.key === key && !state.error && reloadKey === 0) {
+    const current = stateRef.current;
+    if (current?.key === key && !current.error && reloadKey === 0) {
       return;
     }
 

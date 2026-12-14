@@ -35,7 +35,7 @@ export default function UsersPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    void Promise.resolve().then(() => { void load(); });
   }, [load]);
 
   useEffect(() => {

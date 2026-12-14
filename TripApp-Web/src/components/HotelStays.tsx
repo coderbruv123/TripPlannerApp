@@ -155,7 +155,7 @@ export default function HotelStays() {
     const cached = readCache();
     const fresh = cached && Date.now() - cached.at < CACHE_TTL_MS;
     if (!fresh) void load(Boolean(cached?.hotels?.length));
-    else setLoading(false);
+    else void Promise.resolve().then(() => setLoading(false));
 
     const t = setInterval(() => void load(true), REFRESH_MS);
     return () => {

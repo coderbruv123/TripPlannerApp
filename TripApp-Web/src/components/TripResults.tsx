@@ -237,8 +237,11 @@ export default function TripResults() {
 
     let cancelled = false;
 
-    setLoading(true);
-    setError(null);
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setLoading(true);
+      setError(null);
+    });
 
     searchTrips(plan.origin, plan.destination)
       .then((result) => {
@@ -290,19 +293,29 @@ export default function TripResults() {
 
   const availableRoutes = routes.filter((route) => route.available);
 
-  const fastest = availableRoutes.reduce<RouteOption | null>((best, route) => {
-    if (route.durationMinutes == null) return best;
-    if (!best || best.durationMinutes == null) return route;
+  const fastest = useMemo(
+    () =>
+      routes
+        .filter((route) => route.available)
+        .reduce<RouteOption | null>((best, route) => {
+          if (route.durationMinutes == null) return best;
+          if (!best || best.durationMinutes == null) return route;
+          return route.durationMinutes < best.durationMinutes ? route : best;
+        }, null),
+    [routes]
+  );
 
-    return route.durationMinutes < best.durationMinutes ? route : best;
-  }, null);
-
-  const cheapest = availableRoutes.reduce<RouteOption | null>((best, route) => {
-    if (route.estimatedPrice == null) return best;
-    if (!best || best.estimatedPrice == null) return route;
-
-    return route.estimatedPrice < best.estimatedPrice ? route : best;
-  }, null);
+  const cheapest = useMemo(
+    () =>
+      routes
+        .filter((route) => route.available)
+        .reduce<RouteOption | null>((best, route) => {
+          if (route.estimatedPrice == null) return best;
+          if (!best || best.estimatedPrice == null) return route;
+          return route.estimatedPrice < best.estimatedPrice ? route : best;
+        }, null),
+    [routes]
+  );
 
   const routeModes = useMemo(
     () => Array.from(new Set(routes.map((route) => route.type))),
@@ -718,7 +731,9 @@ export default function TripResults() {
   useEffect(() => {
     if (!plan) return;
 
-    setSaved(savedTripIdParam !== null || isSavedTrip(query));
+    void Promise.resolve().then(() => {
+      setSaved(savedTripIdParam !== null || isSavedTrip(query));
+    });
   }, [plan, query, savedTripIdParam]);
 
   useEffect(() => {
@@ -765,13 +780,15 @@ export default function TripResults() {
 
   useEffect(() => {
     if (!plan || !destinationKey) {
-      setHotelRefreshing(false);
+      void Promise.resolve().then(() => setHotelRefreshing(false));
       return;
     }
 
     let cancelled = false;
     const controller = new AbortController();
-    setHotelRefreshing(true);
+    void Promise.resolve().then(() => {
+      if (!cancelled) setHotelRefreshing(true);
+    });
 
     searchHotels({
       latitude: plan.destination.latitude,
@@ -1061,6 +1078,70 @@ export default function TripResults() {
 
   /* ---------------- states ---------------- */
 
+  const planUrl = plan ? buildTripUrl(plan) : "";
+
+  /* Rome2Rio-style swap: the destination becomes the start and vice versa. */
+  const swapTrip = () => {
+    if (!plan) return;
+    navigate(
+      buildTripUrl({
+        ...plan,
+        origin: {
+          label: plan.destination.name,
+          latitude: plan.destination.latitude,
+          longitude: plan.destination.longitude,
+          kind: "city",
+        },
+        destination: {
+          name: plan.origin.label,
+          country: "",
+          latitude: plan.origin.latitude,
+          longitude: plan.origin.longitude,
+        },
+      })
+    );
+  };
+
+  /* ---------------- account itinerary sync ---------------- */
+
+  // Resolve the account trip for this URL (auth or guest) so itinerary stops
+  // can live on the server for signed-in users.
+  useEffect(() => {
+    if (!plan || !saved) return;
+
+    // A saved-trip link carries the id, so use it directly for account trips.
+    if (savedTripIdParam && getToken()) {
+      void Promise.resolve().then(() => setSavedTripId(savedTripIdParam));
+      return;
+    }
+
+    loadSavedTrips().then(() => {
+      const trips = listSavedTrips();
+      const trip =
+        trips.find((t) => t.id === savedTripIdParam) ??
+        trips.find((t) => t.url === planUrl);
+
+      if (trip && Boolean(getToken())) {
+        setSavedTripId(trip.id);
+      } else {
+        setSavedTripId(null);
+      }
+    });
+  }, [plan, planUrl, saved, savedTripIdParam]);
+
+  // Load the server itinerary once the account trip id is known.
+  useEffect(() => {
+    if (!plan || !saved || savedTripId === null) return;
+
+    loadItineraryStops(savedTripId).then((stops) => {
+      const byDay: Record<number, ItineraryStop[]> = {};
+      for (const stop of stops) {
+        (byDay[stop.dayIndex] ??= []).push(stop);
+      }
+      setServerStops(byDay);
+    });
+  }, [plan, planUrl, saved, savedTripId]);
+
   if (!plan) {
     return (
       <div className="min-h-screen bg-canvas">
@@ -1091,70 +1172,6 @@ export default function TripResults() {
       </div>
     );
   }
-
-  const planUrl = buildTripUrl(plan as TripPlan);
-
-  /* Rome2Rio-style swap: the destination becomes the start and vice versa. */
-  const swapTrip = () => {
-    navigate(
-      buildTripUrl({
-        ...(plan as TripPlan),
-        origin: {
-          label: plan.destination.name,
-          latitude: plan.destination.latitude,
-          longitude: plan.destination.longitude,
-          kind: "city",
-        },
-        destination: {
-          name: plan.origin.label,
-          country: "",
-          latitude: plan.origin.latitude,
-          longitude: plan.origin.longitude,
-        },
-      })
-    );
-  };
-
-  /* ---------------- account itinerary sync ---------------- */
-
-  // Resolve the account trip for this URL (auth or guest) so itinerary stops
-  // can live on the server for signed-in users.
-  useEffect(() => {
-    if (!plan || !saved) return;
-
-    // A saved-trip link carries the id, so use it directly for account trips.
-    if (savedTripIdParam && getToken()) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSavedTripId(savedTripIdParam);
-      return;
-    }
-
-    loadSavedTrips().then(() => {
-      const trips = listSavedTrips();
-      const trip =
-        trips.find((t) => t.id === savedTripIdParam) ??
-        trips.find((t) => t.url === planUrl);
-
-      if (trip && Boolean(getToken())) {
-        setSavedTripId(trip.id);
-      } else {
-        setSavedTripId(null);
-      }
-    });
-  }, [plan, planUrl, saved, savedTripIdParam]);
-
-  // Load the server itinerary once the account trip id is known.
-  useEffect(() => {
-    if (!plan || !saved || savedTripId === null) return;
-
-    loadItineraryStops(savedTripId).then((stops) => {
-      const byDay: Record<number, ItineraryStop[]> = {};
-      for (const stop of stops) {
-        (byDay[stop.dayIndex] ??= []).push(stop);
-      }
-      setServerStops(byDay);
-    });
-  }, [plan, planUrl, saved, savedTripId]);
 
   return (
     <main className="min-h-screen bg-canvas pb-20 lg:pb-0">

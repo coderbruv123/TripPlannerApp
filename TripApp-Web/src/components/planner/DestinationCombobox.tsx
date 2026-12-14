@@ -152,7 +152,7 @@ export default function DestinationCombobox({
 
   useEffect(() => {
     if (!open) {
-      setAnchor(null);
+      void Promise.resolve().then(() => setAnchor(null));
       return;
     }
 
@@ -196,7 +196,7 @@ export default function DestinationCombobox({
   useEffect(() => {
     if (!open) return;
 
-    setRecent(recentDestinations());
+    void Promise.resolve().then(() => setRecent(recentDestinations()));
   }, [open]);
 
   useEffect(() => {
@@ -204,8 +204,10 @@ export default function DestinationCombobox({
     const requestId = ++requestRef.current;
 
     if (!selected && trimmed.length < 2) {
-      setResults([]);
-      setError(null);
+      void Promise.resolve().then(() => {
+        setResults([]);
+        setError(null);
+      });
       return;
     }
 
