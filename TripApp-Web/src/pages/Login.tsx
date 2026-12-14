@@ -5,6 +5,17 @@ import { getAuthErrorMessage, login } from "../api/auth";
 import { persistAuth } from "../api/authUtils";
 import { migrateGuestTripsToAccount, resetSavedTripsStore } from "../utils/tripStore";
 
+type FieldErrors = { email?: string; password?: string };
+
+function validate(email: string, password: string): FieldErrors {
+  const errors: FieldErrors = {};
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail) errors.email = "Email is required.";
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errors.email = "Enter a valid email address.";
+  if (!password) errors.password = "Password is required.";
+  return errors;
+}
+
 export default function Login() {
   const navigate = useNavigate();
 
@@ -13,15 +24,21 @@ export default function Login() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
+
+    const nextErrors = validate(email, password);
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     setError("");
     setLoading(true);
 
     try {
-      const result = await login({ email, password });
+      const result = await login({ email: email.trim(), password });
       if (!result.success || !result.data?.token) {
         setError(result.message || "Unable to sign in. Please try again.");
         return;
@@ -101,11 +118,12 @@ export default function Login() {
             <form
               onSubmit={handleSubmit}
               className="flex flex-col gap-4"
+              noValidate
             >
 
               {/* Error */}
               {error && (
-                <div className="rounded-lg bg-danger-50 border border-danger/30 px-4 py-3 text-sm text-danger">
+                <div className="rounded-lg bg-danger-50 border border-danger/30 px-4 py-3 text-sm text-danger" role="alert">
                   {error}
                 </div>
               )}
@@ -121,14 +139,24 @@ export default function Login() {
 
                 <input
                   id="email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
                   placeholder="Enter your email"
                   required
                   disabled={loading}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "email-error" : undefined}
                   className="w-full bg-transparent border border-line focus:border-brand focus:ring-1 focus:ring-brand rounded-lg px-4 py-3 text-sm text-ink placeholder:text-faint outline-none transition disabled:opacity-50"
                 />
+                {fieldErrors.email && (
+                  <p id="email-error" className="text-xs text-danger" role="alert">{fieldErrors.email}</p>
+                )}
               </div>
 
               {/* Password */}
@@ -143,14 +171,24 @@ export default function Login() {
 
                 <input
                   id="password"
+                  name="password"
                   type="password"
+                  autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
                   placeholder="Enter your password"
                   required
                   disabled={loading}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "password-error" : undefined}
                   className="w-full bg-transparent border border-line focus:border-brand focus:ring-1 focus:ring-brand rounded-lg px-4 py-3 text-sm text-ink placeholder:text-faint outline-none transition disabled:opacity-50"
                 />
+                {fieldErrors.password && (
+                  <p id="password-error" className="text-xs text-danger" role="alert">{fieldErrors.password}</p>
+                )}
               </div>
 
               {/* Submit */}

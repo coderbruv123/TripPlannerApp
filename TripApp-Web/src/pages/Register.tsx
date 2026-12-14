@@ -3,18 +3,42 @@ import { Link, useNavigate } from "react-router-dom";
 import { Plane } from "lucide-react";
 import { getAuthErrorMessage, register } from "../api/auth";
 
+type FieldErrors = { fullName?: string; email?: string; password?: string; confirmPassword?: string };
+
+function validate(fullName: string, email: string, password: string, confirmPassword: string): FieldErrors {
+  const errors: FieldErrors = {};
+  const trimmedName = fullName.trim();
+  const trimmedEmail = email.trim();
+  if (!trimmedName) errors.fullName = "Full name is required.";
+  else if (trimmedName.length < 2) errors.fullName = "Name must be at least 2 characters.";
+  if (!trimmedEmail) errors.email = "Email is required.";
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errors.email = "Enter a valid email address.";
+  if (!password) errors.password = "Password is required.";
+  else if (password.length < 6) errors.password = "Password must be at least 6 characters.";
+  if (!confirmPassword) errors.confirmPassword = "Please confirm your password.";
+  else if (password !== confirmPassword) errors.confirmPassword = "Passwords do not match.";
+  return errors;
+}
+
 export default function Register() {
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
+
+    const nextErrors = validate(fullName, email, password, confirmPassword);
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     setError("");
     setLoading(true);
@@ -22,7 +46,7 @@ export default function Register() {
     try {
       const result = await register({
         username: fullName.trim(),
-        email,
+        email: email.trim(),
         password,
       });
 
@@ -120,10 +144,11 @@ export default function Register() {
             <form
               onSubmit={handleSubmit}
               className="flex flex-col gap-5"
+              noValidate
             >
               {/* Error */}
               {error && (
-                <div className="rounded-full border border-danger/30 bg-danger-50 px-5 py-3 text-sm text-danger">
+                <div className="rounded-full border border-danger/30 bg-danger-50 px-5 py-3 text-sm text-danger" role="alert">
                   {error}
                 </div>
               )}
@@ -141,13 +166,22 @@ export default function Register() {
 
                 <input
                   id="fullName"
+                  name="name"
                   type="text"
+                  autoComplete="name"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: undefined }));
+                  }}
                   placeholder="Enter your full name"
                   required
-                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition"
+                  disabled={loading}
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName ? "fullName-error" : undefined}
+                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition disabled:opacity-50"
                 />
+                {fieldErrors.fullName && <p id="fullName-error" className="mt-1 text-xs text-danger" role="alert">{fieldErrors.fullName}</p>}
 
               </div>
 
@@ -163,13 +197,22 @@ export default function Register() {
 
                 <input
                   id="email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                  }}
                   placeholder="Enter your email"
                   required
-                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition"
+                  disabled={loading}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "email-error" : undefined}
+                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition disabled:opacity-50"
                 />
+                {fieldErrors.email && <p id="email-error" className="mt-1 text-xs text-danger" role="alert">{fieldErrors.email}</p>}
 
               </div>
 
@@ -185,14 +228,54 @@ export default function Register() {
 
                 <input
                   id="password"
+                  name="password"
                   type="password"
+                  autoComplete="new-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+                  }}
                   placeholder="Create a password"
                   required
                   minLength={6}
-                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition"
+                  disabled={loading}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "password-error" : undefined}
+                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition disabled:opacity-50"
                 />
+                {fieldErrors.password && <p id="password-error" className="mt-1 text-xs text-danger" role="alert">{fieldErrors.password}</p>}
+
+              </div>
+
+              {/* Confirm Password */}
+              <div>
+
+                <label
+                  htmlFor="confirmPassword"
+                  className="block text-sm font-semibold text-ink mb-2"
+                >
+                  Confirm Password
+                </label>
+
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (fieldErrors.confirmPassword) setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
+                  }}
+                  placeholder="Re-enter your password"
+                  required
+                  disabled={loading}
+                  aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                  aria-describedby={fieldErrors.confirmPassword ? "confirmPassword-error" : undefined}
+                  className="w-full bg-transparent border border-line rounded-full py-3 px-5 text-sm text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition disabled:opacity-50"
+                />
+                {fieldErrors.confirmPassword && <p id="confirmPassword-error" className="mt-1 text-xs text-danger" role="alert">{fieldErrors.confirmPassword}</p>}
 
               </div>
 
