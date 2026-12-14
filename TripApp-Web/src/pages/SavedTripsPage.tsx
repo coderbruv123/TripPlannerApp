@@ -124,9 +124,12 @@ function StatCard({
 
 export default function SavedTripsPage() {
   const [trips, setTrips] = useState<SavedTrip[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadSavedTrips().then((trips) => setTrips(trips));
+    loadSavedTrips()
+      .then((next) => setTrips(next))
+      .finally(() => setLoading(false));
 
     const unsubscribe = subscribeSavedTripsChanged(() =>
       setTrips(listSavedTrips())
@@ -209,7 +212,7 @@ export default function SavedTripsPage() {
   };
 
   const clearAll = async () => {
-    if (!window.confirm("Remove every saved trip from your account? This cannot be undone.")) return;
+    if (!window.confirm("Remove every saved trip? This cannot be undone.")) return;
     setActionError(null);
     setClearing(true);
     try {
@@ -251,7 +254,7 @@ export default function SavedTripsPage() {
                 </h1>
 
                 <p className="mt-3 max-w-[54ch] text-[14px] leading-relaxed text-white/80">
-                  Every itinerary you kept from this browser. Reopen one with its
+                  Every itinerary you saved. Reopen one with its
                   dates, travellers and budget still filled in.
                 </p>
               </div>
@@ -273,7 +276,7 @@ export default function SavedTripsPage() {
             icon={<Compass className="h-[18px] w-[18px]" />}
             label="Trips saved"
             value={trips.length}
-            hint={trips.length === 1 ? "1 itinerary in this browser" : `${trips.length} itineraries in this browser`}
+            hint={trips.length === 1 ? "1 saved itinerary" : `${trips.length} saved itineraries`}
             tone="bg-brand-50 text-brand"
           />
           <StatCard
@@ -363,7 +366,11 @@ export default function SavedTripsPage() {
           Showing {visible.length} of {trips.length} saved {trips.length === 1 ? "trip" : "trips"}
         </p>
 
-        {trips.length === 0 ? (
+        {loading ? (
+          <div className="mt-4 rounded-[20px] border border-line bg-surface px-6 py-14 text-center" role="status" aria-live="polite">
+            <p className="text-[13px] font-semibold text-muted">Loading saved trips...</p>
+          </div>
+        ) : trips.length === 0 ? (
           <div className="mt-4 rounded-[20px] border border-dashed border-line bg-surface px-6 py-14 text-center">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-brand">
               <MapPin className="h-5 w-5" />

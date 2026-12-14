@@ -215,13 +215,14 @@ export default function PlannerCard() {
       return;
     }
 
+    const normalizedBudget = budget.trim();
     const plan: TripPlan = {
       destination,
       origin,
       dates: dates?.from ? dates : undefined,
       adults,
       children,
-      budget: budget.trim() || undefined,
+      budget: normalizedBudget && normalizedBudget !== "0" ? normalizedBudget : undefined,
       interests,
     };
 
