@@ -336,6 +336,7 @@ export default function PlannerCard() {
 
                 <button
                   type="button"
+                  aria-label="Clear dates"
                   className="font-semibold text-brand-strong hover:underline"
                   onClick={() => setDates(undefined)}
                 >
@@ -497,6 +498,7 @@ export default function PlannerCard() {
             {origin && (
               <button
                 type="button"
+                aria-label="Change starting point"
                 onClick={() => {
                   setOrigin(null);
                   setGeoStatus("idle");
