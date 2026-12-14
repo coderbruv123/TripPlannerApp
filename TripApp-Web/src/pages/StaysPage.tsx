@@ -421,6 +421,9 @@ export default function StaysPage() {
                   </button>
                 </div>
               )}
+              <p className="mb-3 text-[11px] text-muted">
+                Data source: OpenStreetMap (Overpass). Names and locations are open data; prices/ratings may be unavailable.
+              </p>
               <div
                 className={[
                   "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 transition-opacity",
