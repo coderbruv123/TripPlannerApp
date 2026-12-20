@@ -11,4 +11,8 @@ public interface IAdminService
    Task<AdminResultDto> SetUserStatusAsync(Guid id, bool isActive, Guid? actorId);
    Task<AdminResultDto> DeleteUserAsync(Guid id, Guid? actorId);
    Task<AdminStatsDto> GetStatsAsync();
+   Task<AdminSystemOverviewDto> GetSystemOverviewAsync();
+   Task<AdminResultDto> ClearHotelCacheAsync();
+   Task<List<AdminSavedTripDto>> GetRecentSavedTripsAsync(int take = 20);
+   Task<AdminResultDto> DeleteSavedTripAsync(Guid id);
 }

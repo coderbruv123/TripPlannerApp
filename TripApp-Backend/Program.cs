@@ -96,6 +96,13 @@ builder.Services.AddScoped<IAdminService,AdminService>();
 builder.Services.AddScoped<ISavedTripService, SavedTripService>();
 builder.Services.AddScoped<ITripItineraryService, ItineraryService>();
 builder.Services.AddScoped<IBudgetService, BudgetService>();
+builder.Services.AddMemoryCache();
+builder.Services.Configure<GeoapifyOptions>(builder.Configuration.GetSection("Geoapify"));
+builder.Services.AddHttpClient<IGeoapifyClient, GeoapifyClient>(client =>
+{
+    client.BaseAddress = new Uri("https://api.geoapify.com");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddSingleton<HotelProviderHealthRegistry>();
 builder.Services.AddHttpClient<IHotelService, HotelService>();
 builder.Services.AddHostedService<HotelCachePrewarmService>();
@@ -152,6 +159,17 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+var geoapifyApiKey = app.Configuration["Geoapify:ApiKey"];
+if (string.IsNullOrWhiteSpace(geoapifyApiKey))
+{
+    app.Logger.LogWarning(
+        "Geoapify API key is missing. Set Geoapify:ApiKey via user-secrets in development (dotnet user-secrets set \"Geoapify:ApiKey\" \"<key>\") or Geoapify__ApiKey environment variable in production. Hotel search will fall back to Overpass/Photon/Nominatim.");
+}
+else
+{
+    app.Logger.LogInformation("Geoapify API key is configured (Geoapify:ApiKey). Geoapify is primary hotel source.");
+}
 
 // Create the schema (SQLite: from the models; SQL Server: from migrations)
 // and make sure the seeded super admin exists.

@@ -81,6 +81,40 @@ public class AdminController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("system")]
+    public async Task<IActionResult> GetSystemOverview()
+    {
+        var result = await _adminService.GetSystemOverviewAsync();
+        return Ok(result);
+    }
+
+    [HttpDelete("cache/hotels")]
+    public async Task<IActionResult> ClearHotelCache()
+    {
+        var result = await _adminService.ClearHotelCacheAsync();
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    [HttpGet("saved-trips")]
+    public async Task<IActionResult> GetSavedTrips([FromQuery] int take = 20)
+    {
+        var result = await _adminService.GetRecentSavedTripsAsync(take);
+        return Ok(result);
+    }
+
+    [HttpDelete("saved-trips/{id:guid}")]
+    public async Task<IActionResult> DeleteSavedTrip(Guid id)
+    {
+        var result = await _adminService.DeleteSavedTripAsync(id);
+        if (!result.Success)
+        {
+            if (result.ErrorCode == "TRIP_NOT_FOUND") return NotFound(result);
+            return BadRequest(result);
+        }
+        return Ok(result);
+    }
+
     private Guid? CurrentUserId()
     {
         var sub = User.FindFirstValue(ClaimTypes.NameIdentifier)

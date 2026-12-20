@@ -1,33 +1,46 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using TripApp_Backend.Data;
 using TripApp_Backend.Models;
 
 namespace TripApp_Backend.Services;
 
 /// <summary>
 /// Place lookup backed by the free GeoDB endpoint (cities) augmented with
-/// airport matches from the public mwgg dataset. City-service failures keep
-/// their existing user-facing behavior; airport lookup failures degrade to
-/// city-only results.
+/// airport matches from the public mwgg dataset. Results are cached in-memory
+/// and persisted to the database so previously searched locations remain
+/// available when upstream services are unreachable (offline/testing).
 /// </summary>
 public class DestinationService : IDestinationService
 {
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan MemoryCacheTtl = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan DbFreshTtl = TimeSpan.FromDays(7);
+    private static readonly TimeSpan DbStaleOnErrorTtl = TimeSpan.FromDays(365);
     private static readonly TimeSpan UpstreamTimeout = TimeSpan.FromSeconds(8);
 
-    private const int CacheLimit = 300;
+    private const int CacheLimit = 500;
     private const int ResultLimit = 10;
 
     private static readonly ConcurrentDictionary<string, CachedResult> Cache =
         new(StringComparer.OrdinalIgnoreCase);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _httpClient;
     private readonly IAirportLookupService _airportLookup;
+    private readonly ApplicationDbContext _db;
+    private readonly ILogger<DestinationService> _logger;
 
-    public DestinationService(HttpClient httpClient, IAirportLookupService airportLookup)
+    public DestinationService(
+        HttpClient httpClient,
+        IAirportLookupService airportLookup,
+        ApplicationDbContext db,
+        ILogger<DestinationService> logger)
     {
         _httpClient = httpClient;
         _airportLookup = airportLookup;
+        _db = db;
+        _logger = logger;
     }
 
     public async Task<List<Destination>> SearchDestinationsAsync(string search)
@@ -36,22 +49,55 @@ public class DestinationService : IDestinationService
         var key = trimmed.ToLowerInvariant();
 
         if (Cache.TryGetValue(key, out var cached) &&
-            DateTime.UtcNow - cached.At < CacheTtl &&
+            DateTime.UtcNow - cached.At < MemoryCacheTtl &&
             cached.Items.Count > 0)
         {
             return cached.Items;
         }
 
-        var cities = await FetchCitiesAsync(trimmed);
-        var airports = await FetchAirportsAsync(trimmed);
+        var dbFresh = await TryGetFreshDbCacheAsync(key);
+        if (dbFresh != null && dbFresh.Count > 0)
+        {
+            Cache[key] = new CachedResult(DateTime.UtcNow, dbFresh);
+            Prune();
+            return dbFresh;
+        }
 
-        var merged = MergeResults(trimmed, cities, airports);
+        try
+        {
+            var cities = await FetchCitiesAsync(trimmed);
+            var airports = await FetchAirportsAsync(trimmed);
+            var merged = MergeResults(trimmed, cities, airports);
 
-        Cache[key] = new CachedResult(DateTime.UtcNow, merged);
+            if (merged.Count > 0)
+            {
+                Cache[key] = new CachedResult(DateTime.UtcNow, merged);
+                Prune();
+                await SaveDbCacheAsync(key, trimmed, merged);
+            }
+            else
+            {
+                // Keep an empty miss out of persistent cache, but avoid hammering.
+                Cache[key] = new CachedResult(DateTime.UtcNow, merged);
+                Prune();
+            }
 
-        if (Cache.Count > CacheLimit) Prune();
+            return merged;
+        }
+        catch (DestinationSearchException ex)
+        {
+            // Offline/upstream unavailable: serve previously searched locations if we have them.
+            var stale = await TryGetStaleDbCacheAsync(key);
+            if (stale != null && stale.Count > 0)
+            {
+                _logger.LogWarning("destination_search fallback=stale_cache key={Key} results={Count} reason={Reason}", key, stale.Count, ex.Message);
+                Cache[key] = new CachedResult(DateTime.UtcNow, stale);
+                Prune();
+                return stale;
+            }
 
-        return merged;
+            throw;
+        }
     }
 
     private async Task<List<Destination>> FetchCitiesAsync(string search)
@@ -135,6 +181,73 @@ public class DestinationService : IDestinationService
         {
             // Airport data is best-effort: keep returning city matches.
             return new List<Destination>();
+        }
+    }
+
+    private async Task<List<Destination>?> TryGetFreshDbCacheAsync(string key)
+    {
+        try
+        {
+            var entry = await _db.DestinationSearchCaches.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CacheKey == key);
+            if (entry == null) return null;
+            if (DateTime.UtcNow - entry.FetchedAtUtc > DbFreshTtl) return null;
+            return JsonSerializer.Deserialize<List<Destination>>(entry.PayloadJson, JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "destination_search db cache read failed for {Key}", key);
+            return null;
+        }
+    }
+
+    private async Task<List<Destination>?> TryGetStaleDbCacheAsync(string key)
+    {
+        try
+        {
+            var entry = await _db.DestinationSearchCaches.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CacheKey == key);
+            if (entry == null) return null;
+            if (DateTime.UtcNow - entry.FetchedAtUtc > DbStaleOnErrorTtl) return null;
+            var items = JsonSerializer.Deserialize<List<Destination>>(entry.PayloadJson, JsonOptions);
+            return items?.Count > 0 ? items : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "destination_search stale db cache read failed for {Key}", key);
+            return null;
+        }
+    }
+
+    private async Task SaveDbCacheAsync(string key, string query, List<Destination> items)
+    {
+        try
+        {
+            var payload = JsonSerializer.Serialize(items, JsonOptions);
+            var existing = await _db.DestinationSearchCaches.FirstOrDefaultAsync(x => x.CacheKey == key);
+            if (existing == null)
+            {
+                _db.DestinationSearchCaches.Add(new DestinationSearchCache
+                {
+                    CacheKey = key,
+                    Query = query.Trim(),
+                    PayloadJson = payload,
+                    FetchedAtUtc = DateTime.UtcNow
+                });
+            }
+            else
+            {
+                existing.Query = query.Trim();
+                existing.PayloadJson = payload;
+                existing.FetchedAtUtc = DateTime.UtcNow;
+            }
+
+            await _db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Cache persistence is best-effort; search should still succeed.
+            _logger.LogDebug(ex, "destination_search db cache write failed for {Key}", key);
         }
     }
 

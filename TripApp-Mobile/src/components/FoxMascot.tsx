@@ -37,12 +37,11 @@ const LABELS: Record<FoxPose, string> = {
   sleeping: 'Fox mascot sleeping',
 };
 
-function IdleFox() {
+function IdleBody() {
   return (
     <G>
       <Ellipse cx={100} cy={238} rx={48} ry={6} fill="#000" opacity={0.18} />
-      <Path d="M122 200 C170 205 190 150 165 112 C158 150 140 170 118 178 Z" fill={FOX.orange} />
-      <Path d="M165 112 C174 130 178 150 172 168 C164 162 158 150 158 134 Z" fill={FOX.cream} />
+      {/* body */}
       <Path d="M70 200 Q70 150 100 140 Q130 150 130 200 Q130 232 100 234 Q70 232 70 200Z" fill={FOX.orange} />
       <Ellipse cx={100} cy={202} rx={15} ry={26} fill={FOX.cream} />
       <Ellipse cx={86} cy={233} rx={11} ry={6} fill={FOX.orangeDark} />
@@ -53,10 +52,26 @@ function IdleFox() {
       <Path d="M71 66 L74 82 L84 75Z" fill={FOX.orangeDark} />
       <Path d="M129 66 L126 82 L116 75Z" fill={FOX.orangeDark} />
       <Path d="M58 100 Q80 112 100 104 Q120 112 142 100 Q138 132 100 140 Q62 132 58 100Z" fill={FOX.cream} />
-      <Ellipse cx={84} cy={97} rx={4.5} ry={5} fill={FOX.ink} />
-      <Ellipse cx={116} cy={97} rx={4.5} ry={5} fill={FOX.ink} />
       <Path d="M95 115 L105 115 L100 121Z" fill={FOX.ink} />
       <Path d="M94 125 Q100 130 106 125" fill="none" stroke={FOX.ink} strokeWidth={2} strokeLinecap="round" />
+    </G>
+  );
+}
+
+function IdleTail() {
+  return (
+    <G>
+      <Path d="M122 200 C170 205 190 150 165 112 C158 150 140 170 118 178 Z" fill={FOX.orange} />
+      <Path d="M165 112 C174 130 178 150 172 168 C164 162 158 150 158 134 Z" fill={FOX.cream} />
+    </G>
+  );
+}
+
+function IdleEyes() {
+  return (
+    <G>
+      <Ellipse cx={84} cy={97} rx={4.5} ry={5} fill={FOX.ink} />
+      <Ellipse cx={116} cy={97} rx={4.5} ry={5} fill={FOX.ink} />
     </G>
   );
 }
@@ -90,7 +105,7 @@ function RunningFox() {
   );
 }
 
-function SleepingFox() {
+function SleepingBody() {
   return (
     <G>
       <Ellipse cx={100} cy={236} rx={66} ry={7} fill="#000" opacity={0.18} />
@@ -106,53 +121,113 @@ function SleepingFox() {
       <Path d="M76 171 Q81 176 86 171" fill="none" stroke={FOX.ink} strokeWidth={2} strokeLinecap="round" />
       <Circle cx={70} cy={185} r={2.5} fill={FOX.ink} />
       <Path d="M50 196 Q70 212 92 196 L94 206 Q70 222 48 206Z" fill={FOX.teal} />
-      <SvgText x={112} y={150} fill={FOX.teal} fontSize={14} fontWeight="500" opacity={0.52}>
-        z
-      </SvgText>
-      <SvgText x={126} y={132} fill={FOX.teal} fontSize={14} fontWeight="500" opacity={0.74}>
-        Z
-      </SvgText>
     </G>
   );
 }
 
-export function FoxMascot({ pose = 'idle', size = 140, animated = true, decorative = false }: Props) {
-  const motion = useRef(new Animated.Value(0)).current;
+function SleepingZs() {
+  return (
+    <G>
+      <SvgText x={112} y={150} fill={FOX.teal} fontSize={14} fontWeight="500">z</SvgText>
+      <SvgText x={126} y={132} fill={FOX.teal} fontSize={14} fontWeight="500">Z</SvgText>
+    </G>
+  );
+}
 
+function useLoop(active: boolean, duration: number, easing = Easing.inOut(Easing.sin)) {
+  const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!animated) return;
-
-    const config = {
-      idle: { duration: 1500, easing: Easing.inOut(Easing.sin) },
-      running: { duration: 260, easing: Easing.inOut(Easing.quad) },
-      sleeping: { duration: 2200, easing: Easing.inOut(Easing.sin) },
-    }[pose];
-
+    if (!active) { v.setValue(0); return; }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(motion, { toValue: 1, useNativeDriver: true, ...config }),
-        Animated.timing(motion, { toValue: 0, useNativeDriver: true, ...config }),
+        Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: true }),
+        Animated.timing(v, { toValue: 0, duration, easing, useNativeDriver: true }),
       ]),
     );
     loop.start();
-    return () => {
-      loop.stop();
-      motion.setValue(0);
-    };
-  }, [animated, pose, motion]);
+    return () => { loop.stop(); v.setValue(0); };
+  }, [active, duration, easing, v]);
+  return v;
+}
 
+function useBlink(active: boolean) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active) { v.setValue(0); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(3200),
+        Animated.timing(v, { toValue: 1, duration: 80, easing: Easing.linear, useNativeDriver: true }),
+        Animated.timing(v, { toValue: 0, duration: 80, easing: Easing.linear, useNativeDriver: true }),
+        Animated.delay(400),
+      ]),
+    );
+    loop.start();
+    return () => { loop.stop(); v.setValue(0); };
+  }, [active, v]);
+  return v;
+}
+
+function useZFloat(active: boolean) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active) { v.setValue(0); return; }
+    const loop = Animated.loop(
+      Animated.timing(v, { toValue: 1, duration: 3000, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    );
+    loop.start();
+    return () => { loop.stop(); v.setValue(0); };
+  }, [active, v]);
+  return v;
+}
+
+export function FoxMascot({ pose = 'idle', size = 140, animated = true, decorative = false }: Props) {
   const { box, w, h } = VIEWBOX[pose];
   const height = (size * h) / w;
 
-  // idle floats, running bounces, sleeping breathes
-  const translateY = motion.interpolate({
-    inputRange: [0, 1],
-    outputRange: pose === 'idle' ? [0, -4] : pose === 'running' ? [0, -3] : [0, 0],
-  });
-  const scale = motion.interpolate({
-    inputRange: [0, 1],
-    outputRange: pose === 'sleeping' ? [1, 1.035] : [1, 1],
-  });
+  // Idle animations
+  const idleBob = useLoop(animated && pose === 'idle', 2000);
+  const tailSwish = useLoop(animated && pose === 'idle', 1300);
+  const blink = useBlink(animated && pose === 'idle');
+
+  // Running animations
+  const runBounce = useLoop(animated && pose === 'running', 260, Easing.inOut(Easing.quad));
+  const runTilt = useLoop(animated && pose === 'running', 520, Easing.inOut(Easing.sin));
+
+  // Sleeping animations
+  const breathe = useLoop(animated && pose === 'sleeping', 1600);
+  const zFloat = useZFloat(animated && pose === 'sleeping');
+
+  const bobY = idleBob.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
+  const tailRotate = tailSwish.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-12deg'] });
+  const eyeScaleY = blink.interpolate({ inputRange: [0, 1], outputRange: [1, 0.1] });
+
+  const runY = runBounce.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
+  const runRot = runTilt.interpolate({ inputRange: [0, 1], outputRange: ['-2deg', '2deg'] });
+
+  const breatheScale = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
+  const z1Y = zFloat.interpolate({ inputRange: [0, 1], outputRange: [4, -14] });
+  const z1Opacity = zFloat.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 0.95, 0.7, 0] });
+  const z1Scale = zFloat.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1.15] });
+  const z2Y = zFloat.interpolate({ inputRange: [0, 1], outputRange: [8, -10] });
+  const z2Opacity = zFloat.interpolate({ inputRange: [0, 0.35, 0.85, 1], outputRange: [0, 0, 0.9, 0] });
+  const z2Scale = zFloat.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1.1] });
+
+  if (!animated) {
+    return (
+      <View
+        accessible={!decorative}
+        accessibilityRole={decorative ? undefined : 'image'}
+        accessibilityLabel={decorative ? undefined : LABELS[pose]}
+        importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
+        style={{ width: size, height }}
+      >
+        <Svg width={size} height={height} viewBox={box}>
+          {pose === 'idle' ? (<><IdleBody /><IdleTail /><IdleEyes /></>) : pose === 'running' ? <RunningFox /> : (<><SleepingBody /><SleepingZs /></>)}
+        </Svg>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -162,11 +237,52 @@ export function FoxMascot({ pose = 'idle', size = 140, animated = true, decorati
       importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       style={{ width: size, height }}
     >
-      <Animated.View style={{ width: size, height, transform: [{ translateY }, { scale }] }}>
-        <Svg width={size} height={height} viewBox={box}>
-          {pose === 'idle' ? <IdleFox /> : pose === 'running' ? <RunningFox /> : <SleepingFox />}
-        </Svg>
-      </Animated.View>
+      {pose === 'idle' && (
+        <Animated.View style={{ width: size, height, transform: [{ translateY: bobY }] }}>
+          <Svg width={size} height={height} viewBox={box}>
+            <IdleBody />
+          </Svg>
+          {/* Tail overlay */}
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height, transform: [{ rotate: tailRotate }], transformOrigin: '56% 76%' } as any}>
+            <Svg width={size} height={height} viewBox={box}>
+              <IdleTail />
+            </Svg>
+          </Animated.View>
+          {/* Eyes overlay (blink) */}
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height, transform: [{ scaleY: eyeScaleY }], transformOrigin: '50% 26%' } as any}>
+            <Svg width={size} height={height} viewBox={box}>
+              <IdleEyes />
+            </Svg>
+          </Animated.View>
+        </Animated.View>
+      )}
+
+      {pose === 'running' && (
+        <Animated.View style={{ width: size, height, transform: [{ translateY: runY }, { rotate: runRot }] }}>
+          <Svg width={size} height={height} viewBox={box}>
+            <RunningFox />
+          </Svg>
+        </Animated.View>
+      )}
+
+      {pose === 'sleeping' && (
+        <Animated.View style={{ width: size, height, transform: [{ scale: breatheScale }], transformOrigin: '50% 90%' } as any}>
+          <Svg width={size} height={height} viewBox={box}>
+            <SleepingBody />
+          </Svg>
+          {/* Floating Zzz */}
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height, opacity: z1Opacity, transform: [{ translateY: z1Y }, { scale: z1Scale }] }}>
+            <Svg width={size} height={height} viewBox={box}>
+              <SvgText x={112} y={150} fill={FOX.teal} fontSize={14} fontWeight="500">z</SvgText>
+            </Svg>
+          </Animated.View>
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: size, height, opacity: z2Opacity, transform: [{ translateY: z2Y }, { scale: z2Scale }] }}>
+            <Svg width={size} height={height} viewBox={box}>
+              <SvgText x={126} y={132} fill={FOX.teal} fontSize={14} fontWeight="500">Z</SvgText>
+            </Svg>
+          </Animated.View>
+        </Animated.View>
+      )}
     </View>
   );
 }

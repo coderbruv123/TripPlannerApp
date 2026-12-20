@@ -22,6 +22,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<HotelSearchCache> HotelSearchCaches => Set<HotelSearchCache>();
 
+    public DbSet<DestinationSearchCache> DestinationSearchCaches => Set<DestinationSearchCache>();
+
     public DbSet<Recommendation> Recommendations => Set<Recommendation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -104,6 +106,16 @@ public class ApplicationDbContext : DbContext
             entity.Property(x => x.PayloadJson).IsRequired();
             entity.Property(x => x.FetchedAtUtc).IsRequired();
             entity.Property(x => x.Source).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<DestinationSearchCache>(entity =>
+        {
+            entity.ToTable("DestinationSearchCache");
+            entity.HasKey(x => x.CacheKey);
+            entity.Property(x => x.CacheKey).HasMaxLength(256);
+            entity.Property(x => x.Query).HasMaxLength(256);
+            entity.Property(x => x.PayloadJson).IsRequired();
+            entity.Property(x => x.FetchedAtUtc).IsRequired();
         });
     }
 }

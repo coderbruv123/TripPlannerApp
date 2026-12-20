@@ -64,9 +64,19 @@ export type RootStackParamList = {
   Itinerary: ItineraryParams | undefined;
 };
 
+export type StaysParams = {
+  destinationName?: string;
+  destinationCountry?: string;
+  latitude?: number;
+  longitude?: number;
+  from?: string;
+  to?: string;
+  travelers?: number;
+};
+
 export type MainTabParamList = {
   Home: undefined;
   SavedTrips: undefined;
-  Stays: undefined;
+  Stays: StaysParams | undefined;
   Profile: undefined;
 };

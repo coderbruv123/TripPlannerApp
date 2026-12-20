@@ -67,6 +67,28 @@ namespace TripApp_Backend.Migrations
                     b.ToTable("BudgetBreakdown");
                 });
 
+            modelBuilder.Entity("TripApp_Backend.Models.DestinationSearchCache", b =>
+                {
+                    b.Property<string>("CacheKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("FetchedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Query")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("CacheKey");
+
+                    b.ToTable("DestinationSearchCache");
+                });
+
             modelBuilder.Entity("TripApp_Backend.Models.HotelSearchCache", b =>
                 {
                     b.Property<string>("CacheKey")

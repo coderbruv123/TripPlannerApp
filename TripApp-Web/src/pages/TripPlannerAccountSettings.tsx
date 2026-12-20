@@ -18,7 +18,7 @@ import {
   updateProfile as updateProfileApi,
 } from "../api/auth";
 import type { AuthUser } from "../api/authUtils";
-import { clearAuth, getUserName } from "../api/authUtils";
+import { clearAuth, getRole, getUserName, isAdmin } from "../api/authUtils";
 import { getInitials } from "../utils/userInitials";
 import { toggleTheme, useTheme } from "../utils/theme";
 
@@ -136,6 +136,8 @@ export const TripPlannerAccountSettings = () => {
   const displayName = (profileLoaded && profile.fullName) || getUserName();
   const initials = getInitials(displayName);
   const theme = useTheme();
+  const role = getRole() ?? "User";
+  const admin = isAdmin();
 
   /* Load the real account on mount (and on retry). State is keyed by the
      reload id so a late response from an old request can't win. */
@@ -354,8 +356,9 @@ export const TripPlannerAccountSettings = () => {
             {initials}
           </span>
 
-          <span className="hidden pl-1 text-[13px] font-semibold text-ink sm:block">
-            {displayName}
+          <span className="hidden pl-1 sm:flex sm:flex-col sm:items-start sm:leading-tight">
+            <span className="text-[13px] font-semibold text-ink">{displayName}</span>
+            <span className={`text-[10px] font-bold uppercase tracking-[0.06em] ${admin ? "text-brand" : "text-muted"}`}>{role}</span>
           </span>
         </nav>
       </header>

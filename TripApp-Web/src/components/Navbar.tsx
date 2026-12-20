@@ -1,7 +1,7 @@
 import { Compass, LogOut, Moon, ShieldCheck, Sun } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
-import { clearAuth, getUserName, isAdmin } from "../api/authUtils";
+import { clearAuth, getRole, getUserName, isAdmin } from "../api/authUtils";
 import { revokeRefreshToken } from "../api/auth";
 import { getInitials } from "../utils/userInitials";
 import { toggleTheme, useTheme } from "../utils/theme";
@@ -18,6 +18,8 @@ export default function Navbar() {
 
   const userName = getUserName();
   const initials = getInitials(userName);
+  const role = getRole() ?? "User";
+  const admin = isAdmin();
 
   const logout = () => {
     revokeRefreshToken();
@@ -60,13 +62,13 @@ export default function Navbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {isAdmin() && (
+          {admin && (
             <Link
               to="/admin/dashboard"
               className="hidden items-center gap-1.5 rounded-full border border-brand-100 bg-brand-50 px-3 py-1.5 text-[12px] font-semibold text-brand-strong transition hover:bg-brand-100 sm:flex"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              Admin
+              Admin Portal
             </Link>
           )}
 
@@ -87,14 +89,20 @@ export default function Navbar() {
 
           <Link
             to="/profile"
+            aria-label="Open profile"
             className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition hover:bg-canvas"
           >
             <span className="grid h-8 w-8 place-items-center rounded-full border border-brand-100 bg-brand-50 text-[12px] font-extrabold text-brand-strong">
               {initials}
             </span>
 
-            <span className="hidden max-w-[140px] truncate text-[13px] font-semibold text-ink sm:block">
-              {userName}
+            <span className="hidden sm:flex sm:flex-col sm:items-start sm:leading-tight">
+              <span className="max-w-[140px] truncate text-[13px] font-semibold text-ink">
+                {userName}
+              </span>
+              <span className={`text-[10px] font-bold uppercase tracking-[0.06em] ${admin ? "text-brand-strong" : "text-muted"}`}>
+                {role}
+              </span>
             </span>
           </Link>
 
@@ -131,6 +139,18 @@ export default function Navbar() {
             {link.label}
           </NavLink>
         ))}
+        {admin && (
+          <NavLink
+            to="/admin/dashboard"
+            className={({ isActive }) =>
+              `shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${
+                isActive ? "bg-brand-50 text-brand-strong" : "text-muted hover:bg-canvas hover:text-ink"
+              }`
+            }
+          >
+            Admin Portal
+          </NavLink>
+        )}
       </nav>
     </header>
   );

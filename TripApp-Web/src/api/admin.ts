@@ -5,6 +5,7 @@ export interface AdminStats {
   activeUsers: number;
   adminUsers: number;
   newUsersThisMonth: number;
+  superAdminUsers?: number;
 }
 
 export interface UserDto {
@@ -13,6 +14,35 @@ export interface UserDto {
   email: string;
   role: string;
   isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminSystemOverview {
+  serverTimeUtc: string;
+  environment: string;
+  databaseConnected: boolean;
+  geoapifyConfigured: boolean;
+  totalUsers: number;
+  activeUsers: number;
+  adminUsers: number;
+  superAdminUsers: number;
+  newUsersThisMonth: number;
+  savedTrips: number;
+  recommendations: number;
+  hotelCacheEntries: number;
+  refreshTokens: number;
+  recentUsers: UserDto[];
+}
+
+export interface AdminSavedTrip {
+  id: string;
+  userId: string;
+  username: string;
+  email: string;
+  title: string;
+  destinationName: string;
+  destinationCountry: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,3 +99,24 @@ export const getAdminStats = async (): Promise<AdminStats> => {
   const response = await api.get<AdminStats>("/admin/stats");
   return response.data;
 };
+
+export const getSystemOverview = async (): Promise<AdminSystemOverview> => {
+  const response = await api.get<AdminSystemOverview>("/admin/system");
+  return response.data;
+};
+
+export const clearHotelCache = async (): Promise<AdminResult> => {
+  const response = await api.delete<AdminResult>("/admin/cache/hotels");
+  return response.data;
+};
+
+export const getAdminSavedTrips = async (take = 20): Promise<AdminSavedTrip[]> => {
+  const response = await api.get<AdminSavedTrip[]>("/admin/saved-trips", { params: { take } });
+  return response.data;
+};
+
+export const deleteAdminSavedTrip = async (id: string): Promise<AdminResult> => {
+  const response = await api.delete<AdminResult>(`/admin/saved-trips/${id}`);
+  return response.data;
+};
+

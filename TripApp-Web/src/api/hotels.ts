@@ -1,8 +1,9 @@
 import { isAxiosError } from "axios";
 
 import api from "./axiosInstance";
+import { readCache, stableKey, writeCache } from "../utils/offlineCache";
 
-/** Item returned by GET /api/hotels/search (OSM/Overpass, anonymous). */
+/** Item returned by GET /api/hotels (Geoapify primary, OSM fallbacks). */
 export interface HotelResult {
   id: number;
   name: string;
@@ -15,7 +16,7 @@ export interface HotelResult {
   phone: string | null;
   type: string | null;
   imageUrl: string | null;
-  /** Always null today: the provider has no fare data. Never render as $0. */
+  /** Provider fare data may be unavailable. Never render as $0. */
   estimatedPricePerNight: number | null;
 }
 
@@ -30,6 +31,7 @@ export interface HotelSearchResponse {
 }
 
 const HOTEL_TIMEOUT_MS = 25000;
+const HOTEL_CACHE_MAX_AGE_MS = 1000 * 60 * 30; // 30 minutes
 
 function isTimeoutLike(error: unknown): boolean {
   if (!isAxiosError(error)) return false;
@@ -72,29 +74,79 @@ function normalizeHotelSearchResponse(data: unknown): HotelSearchResponse {
   return { hotels: [] };
 }
 
+function cacheKeyFor(input: {
+  latitude: number;
+  longitude: number;
+  radiusKm?: number;
+  limit?: number;
+  q?: string;
+}): string {
+  return (
+    "hotels:" +
+    stableKey({
+      lat: input.latitude.toFixed(4),
+      lon: input.longitude.toFixed(4),
+      radiusKm: input.radiusKm ?? 10,
+      limit: input.limit ?? 6,
+      q: (input.q ?? "").trim().toLowerCase(),
+    })
+  );
+}
+
+function offlineMessage(): string {
+  return typeof navigator !== "undefined" && navigator.onLine === false
+    ? "You're offline. Showing saved stay results."
+    : "Open stay data is temporarily unavailable. Showing saved stay results.";
+}
+
 export async function searchHotels(input: {
   latitude: number;
   longitude: number;
   radiusKm?: number;
   limit?: number;
+  q?: string;
+  signal?: AbortSignal;
 }): Promise<HotelSearchResponse> {
+  const cacheKey = cacheKeyFor(input);
+
   try {
-    const response = await api.get<unknown>("/hotels/search", {
+    const radiusMeters = Math.round((input.radiusKm ?? 10) * 1000);
+    const response = await api.get<unknown>("/hotels", {
       params: {
-        latitude: input.latitude,
-        longitude: input.longitude,
-        radiusKm: input.radiusKm ?? 10,
+        lat: input.latitude,
+        lon: input.longitude,
+        radius: radiusMeters,
         limit: input.limit ?? 6,
+        ...(input.q ? { q: input.q } : {}),
       },
       timeout: HOTEL_TIMEOUT_MS,
+      signal: input.signal,
     });
 
-    return normalizeHotelSearchResponse(response.data);
+    const normalized = normalizeHotelSearchResponse(response.data);
+    // Cache successful live responses (including empty) so offline testing works.
+    writeCache(cacheKey, normalized);
+    return normalized;
   } catch (error) {
+    if (isAxiosError(error) && error.code === "ERR_CANCELED") throw error;
+
+    const cached = readCache<HotelSearchResponse>(cacheKey, HOTEL_CACHE_MAX_AGE_MS);
+    if (cached && Array.isArray(cached.hotels)) {
+      return {
+        ...cached,
+        cached: true,
+        stale: true,
+        notice: cached.hotels.length > 0 ? offlineMessage() : cached.notice,
+      };
+    }
+
     if (isAxiosError(error)) {
       const status = error.response?.status;
-      const data = error.response?.data as { message?: string } | undefined;
-      const serverMessage = typeof data?.message === "string" ? data.message : null;
+      const data = error.response?.data as { message?: string; detail?: string } | undefined;
+      const serverMessage =
+        (typeof data?.message === "string" && data.message) ||
+        (typeof data?.detail === "string" && data.detail) ||
+        null;
 
       if (isTimeoutLike(error) || status === 503 || status === 504) {
         throw new Error(

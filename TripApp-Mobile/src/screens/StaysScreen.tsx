@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { searchDestinations } from '../api/destinations';
 import { searchHotels, type HotelResult } from '../api/hotels';
@@ -10,7 +11,7 @@ import { FoxLoader } from '../components/FoxLoader';
 import { FoxState } from '../components/FoxState';
 import FoxMascot from '../components/FoxMascot';
 import { fontFamilies, radii, spacing, useAppTheme, type ThemeColors } from '../theme';
-import type { RootStackParamList } from '../navigation/types';
+import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 
 type Filter = 'All' | 'Hotels' | 'Guesthouses' | 'Lodges' | 'Top rated';
 const FILTERS: Filter[] = ['All', 'Hotels', 'Guesthouses', 'Lodges', 'Top rated'];
@@ -41,6 +42,8 @@ export function StaysScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<MainTabParamList, 'Stays'>>();
+  const params = route.params;
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<Array<{ name: string; country: string; latitude: number; longitude: number }>>([]);
   const [selected, setSelected] = useState<{ name: string; country: string; latitude: number; longitude: number } | null>(null);
@@ -53,6 +56,21 @@ export function StaysScreen() {
   const [activeFilter, setActiveFilter] = useState<Filter>('All');
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const tripContext = useMemo(() => {
+    const from = params?.from;
+    const to = params?.to;
+    let nights: number | undefined;
+    if (from && to) {
+      const a = new Date(from).getTime();
+      const b = new Date(to).getTime();
+      if (!Number.isNaN(a) && !Number.isNaN(b)) {
+        const d = Math.round((b - a) / (1000 * 60 * 60 * 24));
+        if (d > 0) nights = d;
+      }
+    }
+    return { from, to, travelers: params?.travelers, nights };
+  }, [params?.from, params?.to, params?.travelers]);
 
   const onChangeQuery = (text: string) => {
     setQuery(text);
@@ -90,6 +108,19 @@ export function StaysScreen() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (params?.latitude == null || params?.longitude == null || !params.destinationName) return;
+    const dest = {
+      name: params.destinationName,
+      country: params.destinationCountry ?? '',
+      latitude: params.latitude,
+      longitude: params.longitude,
+    };
+    void onSelectDestination(dest);
+    // only when destination params change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params?.destinationName, params?.destinationCountry, params?.latitude, params?.longitude]);
 
   const visibleHotels = useMemo(() => hotels.filter((h) => matchesFilter(h, activeFilter)), [hotels, activeFilter]);
 
@@ -185,7 +216,7 @@ export function StaysScreen() {
                   <Text style={styles.priceText}>
                     {hotel.estimatedPricePerNight != null ? <><Text style={styles.priceValue}>${Math.round(hotel.estimatedPricePerNight)}</Text> / night</> : 'Price not available'}
                   </Text>
-                  <Pressable onPress={() => navigation.navigate('StayDetails', { hotel, destinationName: selected?.name })} style={({ pressed }) => [styles.viewBtn, pressed && { backgroundColor: '#E4E9E7' }]}>
+                  <Pressable onPress={() => navigation.navigate('StayDetails', { hotel, destinationName: selected?.name, from: tripContext.from, to: tripContext.to, travelers: tripContext.travelers, nights: tripContext.nights })} style={({ pressed }) => [styles.viewBtn, pressed && { backgroundColor: '#E4E9E7' }]}>
                     <Text style={styles.viewBtnText}>View stay</Text>
                   </Pressable>
                 </View>

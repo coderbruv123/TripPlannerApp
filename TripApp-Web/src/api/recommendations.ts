@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 
 import api from "./axiosInstance";
+import { readCache, writeCache } from "../utils/offlineCache";
 
 export const RECOMMENDATION_CATEGORIES = [
   "Attractions",
@@ -51,10 +52,19 @@ export function recommendationErrorMessage(error: unknown): string {
 
 /** Published recommendations for travellers. */
 export async function listPublicRecommendations(category?: string): Promise<Recommendation[]> {
-  const response = await api.get<Recommendation[]>("/recommendations", {
-    params: category ? { category } : undefined,
-  });
-  return Array.isArray(response.data) ? response.data : [];
+  const key = `recommendations:public:${(category ?? "all").toLowerCase()}`;
+  try {
+    const response = await api.get<Recommendation[]>("/recommendations", {
+      params: category ? { category } : undefined,
+    });
+    const data = Array.isArray(response.data) ? response.data : [];
+    if (data.length > 0) writeCache(key, data);
+    return data;
+  } catch (error) {
+    const cached = readCache<Recommendation[]>(key);
+    if (cached && cached.length > 0) return cached;
+    throw error;
+  }
 }
 
 /** Every recommendation, drafts included. Admins only. */

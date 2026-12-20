@@ -48,6 +48,7 @@ export function TripResultsScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TripSearchResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savedTripId, setSavedTripId] = useState<string | undefined>(params?.savedTripId);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState<number>(0);
   const [sortBy, setSortBy] = useState<'recommended' | 'fastest' | 'cheapest'>('recommended');
 
@@ -94,8 +95,32 @@ export function TripResultsScreen({ navigation, route }: Props) {
     return routes;
   }, [result?.routes, sortBy]);
 
+  const recommendedIndex = useMemo(() => {
+    const routes = result?.routes ?? [];
+    let best = -1;
+    let bestScore = Number.POSITIVE_INFINITY;
+    routes.forEach((r, i) => {
+      if (!r.available) return;
+      const dur = r.durationMinutes ?? 999999;
+      const price = r.estimatedPrice ?? 999999;
+      const score = dur * 0.7 + price * 2; // simple balance
+      if (score < bestScore) { bestScore = score; best = i; }
+    });
+    if (best >= 0) return best;
+    return routes.findIndex((r) => r.available);
+  }, [result?.routes]);
+
   const selectedRoute: RouteOption | undefined = result?.routes[selectedRouteIndex];
   const flight: FlightOption | null | undefined = result?.flight;
+
+  const mapOrigin = useMemo(
+    () => ({ latitude: params?.originLat ?? 27.7172, longitude: params?.originLng ?? 85.324, label: originLabel }),
+    [params?.originLat, params?.originLng, originLabel],
+  );
+  const mapDestination = useMemo(
+    () => ({ latitude: params?.destinationLat ?? 28.2096, longitude: params?.destinationLng ?? 83.9856, label: destinationName }),
+    [params?.destinationLat, params?.destinationLng, destinationName],
+  );
 
   const onSave = async () => {
     if (!params?.destinationLat || !params?.destinationLng) {
@@ -104,7 +129,7 @@ export function TripResultsScreen({ navigation, route }: Props) {
     }
     setSaving(true);
     try {
-      await saveTrip({
+      const saved = await saveTrip({
         title: destinationName,
         country: destinationCountry,
         from,
@@ -120,7 +145,8 @@ export function TripResultsScreen({ navigation, route }: Props) {
         destinationLat: params.destinationLat,
         destinationLng: params.destinationLng,
       });
-      Alert.alert('Saved', 'Trip saved to your account.');
+      setSavedTripId(saved.id);
+      Alert.alert('Saved', 'Trip saved to your account. You can now plan budget and itinerary.');
     } catch (err) {
       Alert.alert('Could not save trip', err instanceof Error ? err.message : 'Please try again.');
     } finally {
@@ -140,8 +166,8 @@ export function TripResultsScreen({ navigation, route }: Props) {
             <Text style={styles.headerTitle} numberOfLines={1}>{originLabel.split(',')[0]} to {destinationName}</Text>
             <Text style={styles.headerMeta}>{[fmtDate(from) && fmtDate(to) ? `${fmtDate(from)}–${fmtDate(to)}` : null, travelers ? `${travelers} traveler${travelers === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || 'Plan your route'}</Text>
           </View>
-          <Pressable onPress={onSave} disabled={saving} style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button">
-            <Ionicons name={saving ? 'hourglass-outline' : 'bookmark-outline'} size={20} color={colors.brand} />
+          <Pressable onPress={onSave} disabled={saving || !!savedTripId} style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={savedTripId ? 'Trip saved' : 'Save trip'}>
+            <Ionicons name={saving ? 'hourglass-outline' : savedTripId ? 'bookmark' : 'bookmark-outline'} size={20} color={colors.brand} />
           </Pressable>
         </View>
       </SafeAreaView>
@@ -156,9 +182,9 @@ export function TripResultsScreen({ navigation, route }: Props) {
               <RouteMap
                 routes={result.routes}
                 selectedIndex={selectedRouteIndex}
-                onSelect={(i) => setSelectedRouteIndex(i)}
-                origin={{ latitude: params?.originLat ?? 27.7172, longitude: params?.originLng ?? 85.324, label: originLabel }}
-                destination={{ latitude: params?.destinationLat ?? 28.2096, longitude: params?.destinationLng ?? 83.9856, label: destinationName }}
+                onSelect={setSelectedRouteIndex}
+                origin={mapOrigin}
+                destination={mapDestination}
               />
               <View style={styles.mapOverlay} pointerEvents="none">
                 <Text style={styles.mapOverlayTitle}>{originLabel.split(',')[0]} → {destinationName}</Text>
@@ -181,6 +207,7 @@ export function TripResultsScreen({ navigation, route }: Props) {
             <View style={{ gap: 12 }}>
               {sortedRoutes.map(({ r, i }) => {
                 const selected = i === selectedRouteIndex;
+                const isBest = i === recommendedIndex && r.available;
                 return (
                   <Pressable key={`${r.type}-${r.name}-${i}`} onPress={() => r.available && setSelectedRouteIndex(i)} style={[styles.routeCard, selected ? styles.routeCardSelected : styles.routeCardIdle, !r.available && { opacity: 0.65 }]}>
                     <View style={styles.routeTop}>
@@ -188,8 +215,11 @@ export function TripResultsScreen({ navigation, route }: Props) {
                         <Ionicons name={routeIcon(r.type)} size={20} color={selected ? colors.brand : colors.muted} />
                         <Text style={styles.routeName}>{r.name || r.type}</Text>
                       </View>
-                      {selected ? <Text style={styles.bestBadge}>SELECTED</Text> : null}
-                      {!r.available ? <Text style={styles.unavailableBadge}>Unavailable</Text> : null}
+                      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                        {isBest ? <Text style={styles.bestBadge}>BEST OVERALL</Text> : null}
+                        {selected ? <Text style={styles.selectedBadge}>SELECTED</Text> : null}
+                        {!r.available ? <Text style={styles.unavailableBadge}>Unavailable</Text> : null}
+                      </View>
                     </View>
                     <Text style={styles.routeMeta}>
                       {[
@@ -219,16 +249,32 @@ export function TripResultsScreen({ navigation, route }: Props) {
               </View>
             ) : null}
 
-            {params?.savedTripId ? <BudgetBreakdown tripId={params.savedTripId} /> : (
+            {savedTripId ? <BudgetBreakdown tripId={savedTripId} /> : (
               <View style={styles.infoCard}>
                 <Text style={styles.infoTitle}>Save this trip to plan your budget</Text>
-                <Text style={styles.routeMeta}>Save the trip and open it from Saved Trips to track spending by category.</Text>
+                <Text style={styles.routeMeta}>Save the trip to track spending by category and build an itinerary.</Text>
               </View>
             )}
 
-            <ItinerarySection savedTripId={params?.savedTripId ?? null} />
+            <ItinerarySection savedTripId={savedTripId ?? null} />
 
-            <Pressable style={({ pressed }) => [styles.secondaryCta, pressed && { opacity: 0.9 }]} onPress={() => navigation.navigate('Main', { screen: 'Stays' } as never)}>
+            <Pressable
+              style={({ pressed }) => [styles.secondaryCta, pressed && { opacity: 0.9 }]}
+              onPress={() =>
+                navigation.navigate('Main', {
+                  screen: 'Stays',
+                  params: {
+                    destinationName,
+                    destinationCountry,
+                    latitude: params?.destinationLat,
+                    longitude: params?.destinationLng,
+                    from,
+                    to,
+                    travelers,
+                  },
+                } as never)
+              }
+            >
               <Text style={styles.secondaryCtaText}>Browse stays in {destinationName}</Text>
               <Ionicons name="arrow-forward" size={18} color={colors.brand} />
             </Pressable>
@@ -268,6 +314,7 @@ function createStyles(colors: ThemeColors) {
     routeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
     routeName: { color: colors.ink, fontSize: 16, fontFamily: fontFamilies.title, flexShrink: 1 },
     bestBadge: { color: '#934700', fontSize: 10, fontFamily: fontFamilies.label, letterSpacing: 0.5, backgroundColor: 'rgba(242,138,60,0.15)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
+    selectedBadge: { color: colors.brand, fontSize: 10, fontFamily: fontFamilies.label, letterSpacing: 0.5, backgroundColor: 'rgba(0,104,93,0.10)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
     unavailableBadge: { color: colors.muted, fontSize: 10, fontFamily: fontFamilies.label, backgroundColor: '#F0F5F2', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
     routeMeta: { color: colors.muted, fontSize: 13, lineHeight: 18, fontFamily: fontFamilies.body },
     routeMessage: { color: colors.body, fontSize: 12, lineHeight: 18, fontFamily: fontFamilies.body },

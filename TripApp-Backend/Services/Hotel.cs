@@ -34,4 +34,7 @@ public class HotelSearchResult
     public string? Notice { get; set; }
 
     public bool Stale { get; set; }
+
+    /// <summary>Which provider served this result (e.g. "geoapify", "overpass", "photon", "nominatim", "cache").</summary>
+    public string? Source { get; set; }
 }

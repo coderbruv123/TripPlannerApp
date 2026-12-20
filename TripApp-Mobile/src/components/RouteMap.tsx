@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { radii, spacing, typography, useAppTheme, type ThemeColors } from '../theme';
@@ -94,10 +94,17 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
     }));
   }, [routes]);
 
+  const originLat = origin?.latitude;
+  const originLng = origin?.longitude;
+  const originLabel = origin?.label;
+  const destLat = destination?.latitude;
+  const destLng = destination?.longitude;
+  const destLabel = destination?.label;
+
   const html = useMemo(() => {
     const dataJson = JSON.stringify(mapData).replace(/</g, '\\u003c');
-    const originJson = JSON.stringify(origin ?? null).replace(/</g, '\\u003c');
-    const destJson = JSON.stringify(destination ?? null).replace(/</g, '\\u003c');
+    const originJson = JSON.stringify(originLat != null && originLng != null ? { latitude: originLat, longitude: originLng, label: originLabel } : null).replace(/</g, '\\u003c');
+    const destJson = JSON.stringify(destLat != null && destLng != null ? { latitude: destLat, longitude: destLng, label: destLabel } : null).replace(/</g, '\\u003c');
     const selected = selectedIndex;
     return `<!DOCTYPE html>
 <html>
@@ -124,6 +131,7 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
 
   const groups = [];
+  const groupBounds = [];
   const allBounds = [];
 
   function baseColor(type) {
@@ -154,25 +162,63 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
     });
   }
 
+  function fitToSelection() {
+    const b = groupBounds[selectedIndex];
+    if (b && b.length > 0) {
+      map.fitBounds(L.latLngBounds(b), { padding: [34, 34], maxZoom: 13 });
+      return;
+    }
+    if (allBounds.length > 0) {
+      map.fitBounds(L.latLngBounds(allBounds), { padding: [28, 28] });
+    }
+  }
+
+  function syntheticFlightLine() {
+    if (!origin || !destination) return null;
+    if (typeof origin.latitude !== 'number' || typeof destination.latitude !== 'number') return null;
+    const x0 = origin.longitude, y0 = origin.latitude, x1 = destination.longitude, y1 = destination.latitude;
+    const dx = x1 - x0, dy = y1 - y0;
+    if (dx === 0 && dy === 0) return null;
+    const cx = (x0 + x1) / 2 - dy * 0.2;
+    const cy = (y0 + y1) / 2 + dx * 0.2;
+    const pts = [];
+    for (let step = 0; step <= 48; step += 1) {
+      const t = step / 48;
+      const u = 1 - t;
+      pts.push([u * u * y0 + 2 * u * t * cy + t * t * y1, u * u * x0 + 2 * u * t * cx + t * t * x1]);
+    }
+    return pts;
+  }
+
   function renderRoutes() {
     groups.forEach(g => g && g.remove());
     groups.length = 0;
+    groupBounds.length = 0;
     routes.forEach((route, idx) => {
-      if (!route.lines || route.lines.length === 0) { groups[idx] = null; return; }
+      let lines = (route.lines && route.lines.length > 0) ? route.lines : [];
+      const isFlight = (route.type || '').toLowerCase().includes('flight');
+      if (lines.length === 0 && isFlight) {
+        const arc = syntheticFlightLine();
+        if (arc) lines = [arc];
+      }
+      if (!lines || lines.length === 0) { groups[idx] = null; groupBounds[idx] = []; return; }
       const group = L.featureGroup();
-      route.lines.forEach(line => {
+      const bounds = [];
+      lines.forEach(line => {
         if (!line || line.length < 2) return;
         const poly = L.polyline(line, styleFor(route, idx === selectedIndex));
         poly.on('click', () => {
           selectedIndex = idx;
           applySelection();
+          fitToSelection();
           if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select', index: idx }));
         });
         poly.addTo(group);
-        line.forEach(pt => allBounds.push(pt));
+        line.forEach(pt => { allBounds.push(pt); bounds.push(pt); });
       });
       group.addTo(map);
       groups[idx] = group;
+      groupBounds[idx] = bounds;
     });
     bringSelectedToFront();
   }
@@ -198,7 +244,10 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
   addMarker(origin, origin?.label || 'Origin');
   addMarker(destination, destination?.label || 'Destination');
 
-  if (allBounds.length > 0) {
+  const selectedBounds = groupBounds[selectedIndex];
+  if (selectedBounds && selectedBounds.length > 0) {
+    map.fitBounds(L.latLngBounds(selectedBounds), { padding: [34, 34], maxZoom: 13 });
+  } else if (allBounds.length > 0) {
     map.fitBounds(L.latLngBounds(allBounds), { padding: [28, 28] });
   } else if (origin && destination) {
     map.fitBounds(L.latLngBounds([[origin.latitude, origin.longitude], [destination.latitude, destination.longitude]]), { padding: [28, 28] });
@@ -209,6 +258,7 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
   function setSelected(idx) {
     selectedIndex = idx;
     applySelection();
+    fitToSelection();
   }
 
   window.__setSelected = setSelected;
@@ -217,7 +267,7 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
 </script>
 </body>
 </html>`;
-  }, [mapData, origin, destination]); // eslint-disable-line react-hooks/exhaustive-deps -- initial selection is injected via JS to avoid WebView reloads
+  }, [mapData, originLat, originLng, originLabel, destLat, destLng, destLabel]); // selectedIndex intentionally omitted; updated via injected JS
 
   useEffect(() => {
     readyRef.current = false;
@@ -229,7 +279,7 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
     webRef.current?.injectJavaScript(js);
   }, [selectedIndex]);
 
-  const onMessage = (e: WebViewMessageEvent) => {
+  const onMessage = useCallback((e: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(e.nativeEvent.data) as { type?: string; index?: number };
       if (msg.type === 'ready') {
@@ -242,9 +292,14 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
     } catch {
       // ignore malformed messages
     }
-  };
+  }, [onSelect, selectedIndex]);
 
-  const hasAnyGeometry = mapData.some((r) => r.lines.length > 0);
+  const source = useMemo(() => ({ html }), [html]);
+  const hasAnyGeometry = mapData.some((r) => {
+    if (r.lines.length > 0) return true;
+    const isFlight = (r.type || '').toLowerCase().includes('flight');
+    return isFlight && originLat != null && originLng != null && destLat != null && destLng != null;
+  });
 
   return (
     <View style={styles.container}>
@@ -254,7 +309,7 @@ export function RouteMap({ routes, selectedIndex, onSelect, origin, destination 
           <MapWebView
             ref={webRef}
             originWhitelist={['*']}
-            source={{ html }}
+            source={source}
             style={styles.webview}
             onMessage={onMessage}
             javaScriptEnabled

@@ -37,13 +37,15 @@ public class HotelService : IHotelService
     private readonly HttpClient _httpClient;
     private readonly ApplicationDbContext _db;
     private readonly HotelProviderHealthRegistry _health;
+    private readonly IGeoapifyClient _geoapify;
     private readonly ILogger<HotelService> _logger;
 
-    public HotelService(HttpClient httpClient, ApplicationDbContext db, HotelProviderHealthRegistry health, ILogger<HotelService> logger)
+    public HotelService(HttpClient httpClient, ApplicationDbContext db, HotelProviderHealthRegistry health, IGeoapifyClient geoapify, ILogger<HotelService> logger)
     {
         _httpClient = httpClient;
         _db = db;
         _health = health;
+        _geoapify = geoapify;
         _logger = logger;
         _httpClient.Timeout = TimeSpan.FromSeconds(30);
 
@@ -139,7 +141,8 @@ public class HotelService : IHotelService
             {
                 Hotels = result.Hotels,
                 Notice = null,
-                Stale = false
+                Stale = false,
+                Source = source
             }, JsonOptions);
 
             var existing = await _db.HotelSearchCaches.FirstOrDefaultAsync(x => x.CacheKey == key, cancellationToken);
@@ -170,29 +173,46 @@ public class HotelService : IHotelService
 
     public async Task<HotelSearchResult> SearchHotelsAsync(HotelSearchRequest request)
     {
+        // Optional: resolve a city/place name to coordinates via Geoapify geocoding.
+        if (!string.IsNullOrWhiteSpace(request.Q) && request.Latitude == 0 && request.Longitude == 0)
+        {
+            var geocoded = await _geoapify.GeocodeAsync(request.Q, CancellationToken.None);
+            if (geocoded != null)
+            {
+                request.Latitude = geocoded.Latitude;
+                request.Longitude = geocoded.Longitude;
+            }
+            else
+            {
+                throw new ArgumentException("Could not geocode the provided query.");
+            }
+        }
+
         if (request.Latitude < -90 || request.Latitude > 90)
             throw new ArgumentException("Invalid latitude.");
 
         if (request.Longitude < -180 || request.Longitude > 180)
             throw new ArgumentException("Invalid longitude.");
 
-        var requestedRadiusKm = (int)Math.Clamp(request.RadiusKm, 1, 10);
-        var limit = Math.Clamp(request.Limit, 1, 20);
+        var requestedRadiusKm = (int)Math.Clamp(request.RadiusKm, 1, 20);
+        var limit = Math.Clamp(request.Limit, 1, 50);
         var cacheKey = BuildCacheKey(request.Latitude, request.Longitude, requestedRadiusKm, limit);
         var sw = Stopwatch.StartNew();
 
         if (TryGetFreshMemoryCache(cacheKey, out var memoryCached))
         {
-            _logger.LogInformation("hotel_search cache_hit=memory key={CacheKey} results={ResultCount} latencyMs={LatencyMs}", cacheKey, memoryCached.Hotels.Count, sw.ElapsedMilliseconds);
+            memoryCached.Source ??= "cache";
+            _logger.LogInformation("hotel_search source={Source} cache_hit=memory key={CacheKey} results={ResultCount} latencyMs={LatencyMs}", memoryCached.Source, cacheKey, memoryCached.Hotels.Count, sw.ElapsedMilliseconds);
             return memoryCached;
         }
 
         var dbFresh = await TryGetFreshDbCacheAsync(cacheKey, CancellationToken.None);
         if (dbFresh != null)
         {
+            dbFresh.Source ??= "cache";
             MemoryCache[cacheKey] = new CacheEntry(DateTime.UtcNow, dbFresh);
             PruneMemoryCache();
-            _logger.LogInformation("hotel_search cache_hit=db_fresh key={CacheKey} results={ResultCount} latencyMs={LatencyMs}", cacheKey, dbFresh.Hotels.Count, sw.ElapsedMilliseconds);
+            _logger.LogInformation("hotel_search source={Source} cache_hit=db_fresh key={CacheKey} results={ResultCount} latencyMs={LatencyMs}", dbFresh.Source, cacheKey, dbFresh.Hotels.Count, sw.ElapsedMilliseconds);
             return dbFresh;
         }
 
@@ -200,8 +220,48 @@ public class HotelService : IHotelService
         var deadlineToken = overallDeadline.Token;
         var overpassDeadlineUtc = DateTime.UtcNow.AddSeconds(12);
 
-        var radii = BuildRadiusFallback(requestedRadiusKm);
         Exception? lastError = null;
+
+        // 1) Geoapify (primary). Any error / zero results falls through to existing chain.
+        try
+        {
+            var geoapifyHotels = await _geoapify.SearchHotelsAsync(
+                request.Latitude,
+                request.Longitude,
+                radiusMeters: requestedRadiusKm * 1000,
+                limit: limit,
+                ct: deadlineToken);
+
+            if (geoapifyHotels.Count > 0)
+            {
+                var ranked = MergeAndRank(geoapifyHotels, request, limit);
+                var result = new HotelSearchResult { Hotels = ranked, Source = "geoapify" };
+                MemoryCache[cacheKey] = new CacheEntry(DateTime.UtcNow, result);
+                PruneMemoryCache();
+                await SaveDbCacheAsync(cacheKey, result, "geoapify", CancellationToken.None);
+                _logger.LogInformation("hotel_search source=geoapify key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=false", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
+                return result;
+            }
+
+            _logger.LogWarning("hotel_search provider=geoapify key={CacheKey} results=0 latencyMs={LatencyMs} fallback=next reason=no_results", cacheKey, sw.ElapsedMilliseconds);
+        }
+        catch (GeoapifyUnavailableException ex)
+        {
+            lastError = ex;
+            _logger.LogWarning("hotel_search provider=geoapify key={CacheKey} success=false latencyMs={LatencyMs} fallback=next reason={Reason}", cacheKey, sw.ElapsedMilliseconds, ex.Message);
+        }
+        catch (TaskCanceledException ex) when (!deadlineToken.IsCancellationRequested)
+        {
+            lastError = ex;
+            _logger.LogWarning("hotel_search provider=geoapify key={CacheKey} success=false latencyMs={LatencyMs} fallback=next reason=timeout", cacheKey, sw.ElapsedMilliseconds);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            lastError = ex;
+            _logger.LogWarning("hotel_search provider=geoapify key={CacheKey} success=false latencyMs={LatencyMs} fallback=next error={ErrorType}", cacheKey, sw.ElapsedMilliseconds, ex.GetType().Name);
+        }
+
+        var radii = BuildRadiusFallback(requestedRadiusKm);
         HotelSearchResult? emptyCandidate = null;
 
         foreach (var radiusKm in radii)
@@ -217,11 +277,16 @@ public class HotelService : IHotelService
 
                 if (hotels.Count > 0)
                 {
-                    var result = new HotelSearchResult { Hotels = hotels };
+                    var result = new HotelSearchResult
+                    {
+                        Hotels = hotels,
+                        Notice = "Live primary stay data was unavailable; showing fallback open stay results.",
+                        Source = "overpass"
+                    };
                     MemoryCache[cacheKey] = new CacheEntry(DateTime.UtcNow, result);
                     PruneMemoryCache();
                     await SaveDbCacheAsync(cacheKey, result, "overpass", CancellationToken.None);
-                    _logger.LogInformation("hotel_search provider=overpass key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=false", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
+                    _logger.LogInformation("hotel_search source=overpass key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=true", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
                     return result;
                 }
 
@@ -237,10 +302,11 @@ public class HotelService : IHotelService
         // Overpass returned a confirmed empty result (data source responded).
         if (emptyCandidate != null)
         {
+            emptyCandidate.Source = "overpass";
             MemoryCache[cacheKey] = new CacheEntry(DateTime.UtcNow, emptyCandidate);
             PruneMemoryCache();
             await SaveDbCacheAsync(cacheKey, emptyCandidate, "overpass-empty", CancellationToken.None);
-            _logger.LogInformation("hotel_search provider=overpass key={CacheKey} results=0 latencyMs={LatencyMs} fallback=false reason=confirmed_empty", cacheKey, sw.ElapsedMilliseconds);
+            _logger.LogInformation("hotel_search source=overpass key={CacheKey} results=0 latencyMs={LatencyMs} fallback=true reason=confirmed_empty", cacheKey, sw.ElapsedMilliseconds);
             return emptyCandidate;
         }
 
@@ -253,12 +319,13 @@ public class HotelService : IHotelService
                 var result = new HotelSearchResult
                 {
                     Hotels = fallbackHotels,
-                    Notice = "Live Overpass data was unavailable; showing fallback open stay results."
+                    Notice = "Live primary stay data was unavailable; showing fallback open stay results.",
+                    Source = "photon"
                 };
                 MemoryCache[cacheKey] = new CacheEntry(DateTime.UtcNow, result);
                 PruneMemoryCache();
                 await SaveDbCacheAsync(cacheKey, result, "photon-fallback", CancellationToken.None);
-                _logger.LogInformation("hotel_search provider=photon key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=true reason=overpass_unavailable", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
+                _logger.LogInformation("hotel_search source=photon key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=true reason=overpass_unavailable", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
                 return result;
             }
         }
@@ -275,12 +342,13 @@ public class HotelService : IHotelService
                 var result = new HotelSearchResult
                 {
                     Hotels = nominatimHotels,
-                    Notice = "Live Overpass data was unavailable; showing fallback open stay results."
+                    Notice = "Live primary stay data was unavailable; showing fallback open stay results.",
+                    Source = "nominatim"
                 };
                 MemoryCache[cacheKey] = new CacheEntry(DateTime.UtcNow, result);
                 PruneMemoryCache();
                 await SaveDbCacheAsync(cacheKey, result, "nominatim-fallback", CancellationToken.None);
-                _logger.LogInformation("hotel_search provider=nominatim key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=true reason=overpass_photon_unavailable", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
+                _logger.LogInformation("hotel_search source=nominatim key={CacheKey} results={ResultCount} latencyMs={LatencyMs} fallback=true reason=overpass_photon_unavailable", cacheKey, result.Hotels.Count, sw.ElapsedMilliseconds);
                 return result;
             }
         }
@@ -292,11 +360,12 @@ public class HotelService : IHotelService
         var staleDb = await TryGetStaleDbCacheAsync(cacheKey, CancellationToken.None);
         if (staleDb != null)
         {
-            _logger.LogWarning("hotel_search cache_hit=db_stale key={CacheKey} results={ResultCount} latencyMs={LatencyMs} reason=providers_unavailable", cacheKey, staleDb.Hotels.Count, sw.ElapsedMilliseconds);
+            staleDb.Source = string.IsNullOrWhiteSpace(staleDb.Source) ? "cache-stale" : $"cache-stale:{staleDb.Source}";
+            _logger.LogWarning("hotel_search source={Source} cache_hit=db_stale key={CacheKey} results={ResultCount} latencyMs={LatencyMs} reason=providers_unavailable", staleDb.Source, cacheKey, staleDb.Hotels.Count, sw.ElapsedMilliseconds);
             return staleDb;
         }
 
-        _logger.LogWarning(lastError, "hotel_search provider=none key={CacheKey} results=0 latencyMs={LatencyMs} reason=providers_unavailable_no_stale circuits={Circuits}", cacheKey, sw.ElapsedMilliseconds, CircuitSummary());
+        _logger.LogWarning(lastError, "hotel_search source=none key={CacheKey} results=0 latencyMs={LatencyMs} reason=providers_unavailable_no_stale circuits={Circuits}", cacheKey, sw.ElapsedMilliseconds, CircuitSummary());
         throw new HotelSearchUnavailableException(
             "Open stay data is temporarily unavailable. Please retry in a moment.",
             lastError);
