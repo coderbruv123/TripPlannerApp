@@ -96,6 +96,7 @@ export default function PlannerCard() {
   );
 
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ destination?: string; origin?: string }>({});
   const [recent, setRecent] = useState<RecentSearch[]>(() => readRecentSearches());
 
   const travelersRef = useRef<HTMLDivElement | null>(null);
@@ -159,6 +160,7 @@ export default function PlannerCard() {
         });
         setGeoStatus("ready");
         setError(null);
+        setFieldErrors((prev) => ({ ...prev, origin: undefined }));
       },
       () => {
         setGeoStatus("denied");
@@ -192,33 +194,36 @@ export default function PlannerCard() {
     });
     setGeoStatus("idle");
     setError(null);
+    setFieldErrors((prev) => ({ ...prev, origin: undefined }));
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!destination) {
-      setError("Pick a destination to start planning.");
-      return;
-    }
-
-    if (!origin) {
-      setError("Add a starting point — a city, or use your current location.");
+    const nextErrors: { destination?: string; origin?: string } = {};
+    if (!destination) nextErrors.destination = "Pick a destination to start planning.";
+    if (!origin) nextErrors.origin = "Add a starting point — a city, or use your current location.";
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError(null);
       return;
     }
 
     if (
-      origin.latitude === destination.latitude &&
-      origin.longitude === destination.longitude
+      origin!.latitude === destination!.latitude &&
+      origin!.longitude === destination!.longitude
     ) {
       setError("Start and destination are the same place. Choose a different one.");
       return;
     }
 
+    setFieldErrors({});
+    setError(null);
+
     const normalizedBudget = budget.trim();
     const plan: TripPlan = {
-      destination,
-      origin,
+      destination: destination!,
+      origin: origin!,
       dates: dates?.from ? dates : undefined,
       adults,
       children,
@@ -227,7 +232,7 @@ export default function PlannerCard() {
     };
 
     const url = buildTripUrl(plan);
-    rememberSearch({ label: `${destination.name} from ${origin.label}`, url });
+    rememberSearch({ label: `${destination!.name} from ${origin!.label}`, url });
     navigate(url);
   };
 
@@ -271,9 +276,15 @@ export default function PlannerCard() {
             onSelect={(next) => {
               setDestination(next);
               setError(null);
+              if (next) setFieldErrors((prev) => ({ ...prev, destination: undefined }));
             }}
             ariaLabel="Destination"
           />
+          {fieldErrors.destination && (
+            <p className="mt-1 text-[11px] font-medium text-danger" role="alert">
+              {fieldErrors.destination}
+            </p>
+          )}
         </FieldShell>
 
         {/* Dates */}
@@ -502,6 +513,7 @@ export default function PlannerCard() {
                 onClick={() => {
                   setOrigin(null);
                   setGeoStatus("idle");
+                  setFieldErrors((prev) => ({ ...prev, origin: undefined }));
                 }}
                 className="rounded px-1.5 py-0.5 text-[11.5px] font-semibold text-muted hover:text-ink"
               >
@@ -534,6 +546,11 @@ export default function PlannerCard() {
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>
+      {fieldErrors.origin && (
+        <p className="mt-1 px-1 text-[11px] font-medium text-danger" role="alert">
+          {fieldErrors.origin}
+        </p>
+      )}
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">
         <span className="mr-1 text-[12px] font-semibold text-muted">Trip style</span>
