@@ -24,10 +24,12 @@ public class AirportLookupService : IAirportLookupService
     private static IReadOnlyList<AirportRecord>? _dataset;
 
     private readonly HttpClient _httpClient;
+    private readonly bool _mockExternalData;
 
-    public AirportLookupService(HttpClient httpClient)
+    public AirportLookupService(HttpClient httpClient, IConfiguration configuration)
     {
         _httpClient = httpClient;
+        _mockExternalData = configuration.GetValue<bool>("LoadTest:UseMockExternalData");
         _httpClient.Timeout = TimeSpan.FromSeconds(30);
         _httpClient.DefaultRequestHeaders.UserAgent.Clear();
         _httpClient.DefaultRequestHeaders.UserAgent.Add(
@@ -36,6 +38,19 @@ public class AirportLookupService : IAirportLookupService
 
     public async Task<Airport?> FindNearestAsync(double latitude, double longitude, int radiusKm = 120, CancellationToken cancellationToken = default)
     {
+        if (_mockExternalData)
+        {
+            return new Airport
+            {
+                Iata = "MCK",
+                Name = "Mock Airport",
+                City = "Mock City",
+                Country = "MC",
+                Latitude = latitude,
+                Longitude = longitude,
+                DistanceKm = 5.0
+            };
+        }
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
             return null;
 

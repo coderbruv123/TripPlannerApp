@@ -53,7 +53,7 @@ import DestinationCombobox from "./planner/DestinationCombobox";
 
 import { searchTrips } from "../api/trips";
 import { searchHotels, type HotelResult } from "../api/hotels";
-import { fetchItineraryLegs, type ItineraryLeg } from "../api/itinerary";
+import { fetchItineraryLegs, fetchItineraryPlan, type ItineraryLeg, type ItineraryLegRecord, type ItinerarySegmentRecord } from "../api/itinerary";
 import { buildTripUrl, parseTripParams } from "../utils/tripUrl";
 import {
   flightSearchUrl,
@@ -225,6 +225,11 @@ export default function TripResults() {
   // the account, after which the day list renders from the server itinerary.
   const [savedTripId, setSavedTripId] = useState<string | null>(null);
   const [serverStops, setServerStops] = useState<Record<number, ItineraryStop[]>>({});
+  const [savedLegs, setSavedLegs] = useState<ItineraryLegRecord[]>([]);
+  const [savedSegments, setSavedSegments] = useState<ItinerarySegmentRecord[]>([]);
+  // FR-010: persisted legs/segments are restored on saved-trip open (see load effect).
+  void savedLegs;
+  void savedSegments;
   const dark = useTheme() === "dark";
 
   const mapRef = useRef<MapRef | null>(null);
@@ -243,7 +248,8 @@ export default function TripResults() {
       setError(null);
     });
 
-    searchTrips(plan.origin, plan.destination)
+    const budgetNum = Number(plan.budget ?? "");
+    searchTrips(plan.origin, plan.destination, Number.isFinite(budgetNum) && budgetNum > 0 ? budgetNum : undefined)
       .then((result) => {
         if (cancelled) return;
 
@@ -427,14 +433,15 @@ export default function TripResults() {
         }
       }
 
-      const score =
+      const localScore =
         wTime * timeScore +
         wCost * costScore +
         wTransfers * transferScore +
         wBudget * budgetScore;
+      const serverScore = typeof route.score === "number" && Number.isFinite(route.score) ? route.score : null;
 
       map.set(route, {
-        score,
+        score: serverScore ?? localScore,
         reasons: [],
         isBestOverall: false,
         transfers,
@@ -444,6 +451,14 @@ export default function TripResults() {
 
     const bestOverall = available.reduce<RouteOption | null>((best, route) => {
       if (!best) return route;
+
+      // Prefer server ranking when present.
+      const aServerRecommended = route.recommended === true;
+      const bServerRecommended = best.recommended === true;
+      if (aServerRecommended !== bServerRecommended) return aServerRecommended ? route : best;
+      const aRank = typeof route.rank === "number" ? route.rank : null;
+      const bRank = typeof best.rank === "number" ? best.rank : null;
+      if (aRank !== null && bRank !== null && aRank !== bRank) return aRank < bRank ? route : best;
 
       const a = map.get(route)!;
       const b = map.get(best)!;
@@ -1139,6 +1154,14 @@ export default function TripResults() {
         (byDay[stop.dayIndex] ??= []).push(stop);
       }
       setServerStops(byDay);
+    });
+
+    // Restore persisted legs/segments (FR-010) in order.
+    fetchItineraryPlan(savedTripId).then((planData) => {
+      setSavedLegs([...planData.legs].sort((a,b)=>a.dayIndex-b.dayIndex || a.order-b.order));
+      setSavedSegments([...planData.segments].sort((a,b)=>a.dayIndex-b.dayIndex || a.order-b.order));
+    }).catch(() => {
+      // Non-fatal: computed legs still work.
     });
   }, [plan, planUrl, saved, savedTripId]);
 
@@ -2109,7 +2132,7 @@ export default function TripResults() {
 
                             {route.available && rec?.isBestOverall && (
                               <span className="rounded bg-[#FEF0C7] px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-[#93370D]">
-                                Best overall
+                                Recommended
                               </span>
                             )}
 
@@ -2427,6 +2450,14 @@ export default function TripResults() {
             tripId={savedTripId}
             totalBudget={plan.budget}
             travelers={plan.adults + plan.children}
+            estimateInputs={{
+              selectedRoutePrice: selectedRoute?.estimatedPrice ?? null,
+              hotelPerNight: null,
+              nights: Math.max(1, (plan.dates?.from && plan.dates?.to)
+                ? Math.round((new Date(plan.dates.to).getTime() - new Date(plan.dates.from).getTime()) / 86400000)
+                : days.length || 1),
+              travelers: plan.adults + plan.children,
+            }}
             onSaved={(message) => setToast(message)}
             onRequestSave={() => void handleSave()}
           />

@@ -27,4 +27,13 @@ public class TravelOption
     public string? Currency { get; set; }
 
     public List<TravelSegment> Segments { get; set; } = new();
+
+    /// <summary>Server-computed recommendation score (higher is better). Null when not ranked.</summary>
+    public double? Score { get; set; }
+
+    /// <summary>1-based rank among ranked routes (1 = recommended). Null when not ranked.</summary>
+    public int? Rank { get; set; }
+
+    /// <summary>True for the top-ranked route.</summary>
+    public bool Recommended { get; set; }
 }

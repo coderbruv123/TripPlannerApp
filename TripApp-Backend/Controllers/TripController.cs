@@ -10,13 +10,16 @@ public class TripsController : ControllerBase
 {
     private readonly ITripPlannerService _planner;
     private readonly IFlightService _flightService;
+    private readonly IRouteRankingService _rankingService;
 
     public TripsController(
         ITripPlannerService planner,
-        IFlightService flightService)
+        IFlightService flightService,
+        IRouteRankingService rankingService)
     {
         _planner = planner;
         _flightService = flightService;
+        _rankingService = rankingService;
     }
 
     [HttpPost("search")]
@@ -44,6 +47,8 @@ public class TripsController : ControllerBase
         {
             routes = routes.Concat(flightRoutes).ToList();
         }
+
+        _rankingService.Rank(routes, request.Budget);
 
         return Ok(new
         {

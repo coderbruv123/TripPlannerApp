@@ -2,11 +2,19 @@ import api from "./axiosInstance";
 import {
   BUDGET_CATEGORIES,
   type BudgetCategory,
+  type BudgetEstimateMeta,
   type TripBudget,
 } from "../types/trip";
 
 /** All six fixed category keys, always present. Unset categories are 0. */
 export type BudgetCategories = Record<BudgetCategory, number>;
+export type BudgetEstimateInput = {
+  selectedRoutePrice?: number | null;
+  hotelPerNight?: number | null;
+  nights?: number | null;
+  travelers?: number | null;
+  overrides?: Partial<Record<BudgetCategory, number>>;
+};
 
 export function emptyBudgetCategories(): BudgetCategories {
   return {
@@ -41,6 +49,15 @@ export function normalizeCategories(value: unknown): BudgetCategories {
 
 function normalizeBudget(value: unknown, tripId: string): TripBudget {
   const source = (value ?? {}) as Record<string, unknown>;
+  const metaSource = (source.estimateMeta ?? {}) as Record<string, unknown>;
+  const estimateMeta: BudgetEstimateMeta = {
+    nights: Math.max(1, Number(metaSource.nights) || 1),
+    travelers: Math.max(1, Number(metaSource.travelers) || 1),
+    selectedRoutePrice: metaSource.selectedRoutePrice == null ? null : Number(metaSource.selectedRoutePrice),
+    hotelPerNight: metaSource.hotelPerNight == null ? null : Number(metaSource.hotelPerNight),
+    currency: typeof metaSource.currency === "string" ? metaSource.currency : "USD",
+    isEstimated: metaSource.isEstimated !== false,
+  };
 
   return {
     tripId:
@@ -48,6 +65,8 @@ function normalizeBudget(value: unknown, tripId: string): TripBudget {
         ? source.tripId
         : tripId,
     categories: normalizeCategories(source.categories),
+    estimates: normalizeCategories(source.estimates),
+    estimateMeta,
   };
 }
 
@@ -60,9 +79,17 @@ export function totalAllocated(categories: BudgetCategories): number {
 }
 
 /** GET /api/trips/{tripId}/budget */
-export async function fetchBudget(tripId: string): Promise<TripBudget> {
+export async function fetchBudget(tripId: string, estimateInputs?: BudgetEstimateInput): Promise<TripBudget> {
   const response = await api.get<TripBudget>(
-    `/trips/${encodeURIComponent(tripId)}/budget`
+    `/trips/${encodeURIComponent(tripId)}/budget`,
+    {
+      params: {
+        selectedRoutePrice: estimateInputs?.selectedRoutePrice ?? undefined,
+        hotelPerNight: estimateInputs?.hotelPerNight ?? undefined,
+        nights: estimateInputs?.nights ?? undefined,
+        travelers: estimateInputs?.travelers ?? undefined,
+      },
+    }
   );
   return normalizeBudget(response.data, tripId);
 }
@@ -74,11 +101,16 @@ export async function fetchBudget(tripId: string): Promise<TripBudget> {
  */
 export async function saveBudget(
   tripId: string,
-  categories: BudgetCategories
+  categories: BudgetCategories,
+  estimateInputs?: BudgetEstimateInput
 ): Promise<TripBudget> {
   const response = await api.post<TripBudget>(
     `/trips/${encodeURIComponent(tripId)}/budget`,
-    { tripId, categories: normalizeCategories(categories) }
+    { tripId, categories: normalizeCategories(categories), estimateInputs }
   );
   return normalizeBudget(response.data, tripId);
+}
+
+export function totalEstimated(estimates: BudgetCategories): number {
+  return BUDGET_CATEGORIES.reduce((sum, category) => sum + (estimates[category] ?? 0), 0);
 }

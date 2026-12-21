@@ -11,6 +11,7 @@ public interface IBudgetService
     Task<BudgetResponseDto?> GetAsync(
         Guid tripId,
         Guid userId,
+        BudgetEstimateInputDto? estimateInputs = null,
         CancellationToken ct = default);
 
     Task<BudgetResponseDto?> UpdateAsync(

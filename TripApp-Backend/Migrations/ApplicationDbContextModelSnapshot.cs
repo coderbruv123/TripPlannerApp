@@ -64,7 +64,7 @@ namespace TripApp_Backend.Migrations
 
                     b.HasKey("SavedTripId", "Category");
 
-                    b.ToTable("BudgetBreakdown");
+                    b.ToTable("BudgetBreakdown", (string)null);
                 });
 
             modelBuilder.Entity("TripApp_Backend.Models.DestinationSearchCache", b =>
@@ -81,12 +81,13 @@ namespace TripApp_Backend.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Query")
+                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
                     b.HasKey("CacheKey");
 
-                    b.ToTable("DestinationSearchCache");
+                    b.ToTable("DestinationSearchCache", (string)null);
                 });
 
             modelBuilder.Entity("TripApp_Backend.Models.HotelSearchCache", b =>
@@ -108,7 +109,141 @@ namespace TripApp_Backend.Migrations
 
                     b.HasKey("CacheKey");
 
-                    b.ToTable("HotelSearchCache");
+                    b.ToTable("HotelSearchCache", (string)null);
+                });
+
+            modelBuilder.Entity("TripApp_Backend.Models.ItineraryLeg", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DayIndex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("DistanceKm")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("DurationMinutes")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("Estimated")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("EstimatedPrice")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromStopId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Geometry")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SavedTripId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ToName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ToStopId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SavedTripId", "DayIndex", "Order");
+
+                    b.ToTable("ItineraryLegs", (string)null);
+                });
+
+            modelBuilder.Entity("TripApp_Backend.Models.ItineraryRouteSegment", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DayIndex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("DistanceKm")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("DurationMinutes")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("FromName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Geometry")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LegId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("SavedTripId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ToName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LegId");
+
+                    b.HasIndex("SavedTripId", "DayIndex", "Order");
+
+                    b.ToTable("ItineraryRouteSegments", (string)null);
                 });
 
             modelBuilder.Entity("TripApp_Backend.Models.ItineraryStop", b =>
@@ -166,6 +301,61 @@ namespace TripApp_Backend.Migrations
                     b.HasIndex("SavedTripId");
 
                     b.ToTable("ItineraryStops");
+                });
+
+            modelBuilder.Entity("TripApp_Backend.Models.Recommendation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Rating")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ReviewCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subtitle")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "Category");
+
+                    b.ToTable("Recommendations", (string)null);
                 });
 
             modelBuilder.Entity("TripApp_Backend.Models.SavedTrip", b =>
@@ -320,6 +510,24 @@ namespace TripApp_Backend.Migrations
                         .IsRequired();
 
                     b.Navigation("SavedTrip");
+                });
+
+            modelBuilder.Entity("TripApp_Backend.Models.ItineraryLeg", b =>
+                {
+                    b.HasOne("TripApp_Backend.Models.SavedTrip", null)
+                        .WithMany()
+                        .HasForeignKey("SavedTripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TripApp_Backend.Models.ItineraryRouteSegment", b =>
+                {
+                    b.HasOne("TripApp_Backend.Models.SavedTrip", null)
+                        .WithMany()
+                        .HasForeignKey("SavedTripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TripApp_Backend.Models.ItineraryStop", b =>

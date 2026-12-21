@@ -18,6 +18,10 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ItineraryStop> ItineraryStops => Set<ItineraryStop>();
 
+    public DbSet<ItineraryLeg> ItineraryLegs => Set<ItineraryLeg>();
+
+    public DbSet<ItineraryRouteSegment> ItineraryRouteSegments => Set<ItineraryRouteSegment>();
+
     public DbSet<BudgetBreakdown> BudgetBreakdowns => Set<BudgetBreakdown>();
 
     public DbSet<HotelSearchCache> HotelSearchCaches => Set<HotelSearchCache>();
@@ -67,6 +71,34 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(stop => stop.SavedTripId);
+        });
+
+        modelBuilder.Entity<ItineraryLeg>(entity =>
+        {
+            entity.ToTable("ItineraryLegs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Mode).HasMaxLength(64);
+            entity.Property(e => e.Currency).HasMaxLength(16);
+            entity.Property(e => e.Provider).HasMaxLength(128);
+            entity.HasOne<SavedTrip>()
+                .WithMany()
+                .HasForeignKey(e => e.SavedTripId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.SavedTripId, e.DayIndex, e.Order });
+        });
+
+        modelBuilder.Entity<ItineraryRouteSegment>(entity =>
+        {
+            entity.ToTable("ItineraryRouteSegments");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Type).HasMaxLength(64);
+            entity.Property(e => e.Name).HasMaxLength(256);
+            entity.HasOne<SavedTrip>()
+                .WithMany()
+                .HasForeignKey(e => e.SavedTripId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.SavedTripId, e.DayIndex, e.Order });
+            entity.HasIndex(e => e.LegId);
         });
 
         modelBuilder.Entity<BudgetBreakdown>(entity =>

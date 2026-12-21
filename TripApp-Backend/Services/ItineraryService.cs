@@ -320,4 +320,168 @@ public class ItineraryService : ITripItineraryService
 
         await _db.SaveChangesAsync();
     }
+
+    public async Task<SavedTripItineraryPlanDto?> GetPlanAsync(Guid userId, Guid savedTripId, CancellationToken ct = default)
+    {
+        if (!await OwnsTripAsync(userId, savedTripId))
+            return null;
+
+        var stops = await _db.ItineraryStops
+            .Where(s => s.SavedTripId == savedTripId)
+            .OrderBy(s => s.DayIndex).ThenBy(s => s.Order).ThenBy(s => s.Id)
+            .Select(s => new ItineraryStopListDto
+            {
+                Id = s.Id,
+                DayIndex = s.DayIndex,
+                Order = s.Order,
+                Name = s.Name,
+                Country = s.Country,
+                Latitude = s.Latitude,
+                Longitude = s.Longitude,
+                Kind = s.Kind,
+                PlannedStart = s.PlannedStart,
+                PlannedEnd = s.PlannedEnd,
+                OpeningHours = s.OpeningHours,
+                Notes = s.Notes
+            })
+            .ToListAsync(ct);
+
+        var legs = await _db.ItineraryLegs
+            .Where(l => l.SavedTripId == savedTripId)
+            .OrderBy(l => l.DayIndex).ThenBy(l => l.Order).ThenBy(l => l.Id)
+            .Select(l => new ItineraryLegRecordDto
+            {
+                Id = l.Id,
+                DayIndex = l.DayIndex,
+                Order = l.Order,
+                FromStopId = l.FromStopId,
+                ToStopId = l.ToStopId,
+                FromName = l.FromName,
+                ToName = l.ToName,
+                Mode = l.Mode,
+                Name = l.Name,
+                DistanceKm = l.DistanceKm,
+                DurationMinutes = l.DurationMinutes,
+                EstimatedPrice = l.EstimatedPrice,
+                Currency = l.Currency,
+                Provider = l.Provider,
+                Estimated = l.Estimated,
+                Geometry = l.Geometry,
+                Notes = l.Notes
+            })
+            .ToListAsync(ct);
+
+        var segments = await _db.ItineraryRouteSegments
+            .Where(s => s.SavedTripId == savedTripId)
+            .OrderBy(s => s.DayIndex).ThenBy(s => s.Order).ThenBy(s => s.Id)
+            .Select(s => new ItinerarySegmentRecordDto
+            {
+                Id = s.Id,
+                DayIndex = s.DayIndex,
+                Order = s.Order,
+                LegId = s.LegId,
+                Type = s.Type,
+                Name = s.Name,
+                FromName = s.FromName,
+                ToName = s.ToName,
+                DistanceKm = s.DistanceKm,
+                DurationMinutes = s.DurationMinutes,
+                Geometry = s.Geometry,
+                Message = s.Message
+            })
+            .ToListAsync(ct);
+
+        return new SavedTripItineraryPlanDto { Stops = stops, Legs = legs, Segments = segments };
+    }
+
+    public async Task<List<ItineraryLegRecordDto>?> ReplaceLegsAsync(Guid userId, Guid savedTripId, List<ItineraryLegUpsertDto> legs, CancellationToken ct = default)
+    {
+        if (!await OwnsTripAsync(userId, savedTripId))
+            return null;
+
+        var existing = await _db.ItineraryLegs.Where(l => l.SavedTripId == savedTripId).ToListAsync(ct);
+        if (existing.Count > 0) _db.ItineraryLegs.RemoveRange(existing);
+
+        var now = DateTime.UtcNow;
+        var entities = (legs ?? []).Select((l, i) => new ItineraryLeg
+        {
+            Id = string.IsNullOrWhiteSpace(l.Id) ? Guid.NewGuid().ToString("N") : l.Id!,
+            SavedTripId = savedTripId,
+            DayIndex = l.DayIndex,
+            Order = l.Order != 0 ? l.Order : i,
+            FromStopId = l.FromStopId,
+            ToStopId = l.ToStopId,
+            FromName = l.FromName ?? string.Empty,
+            ToName = l.ToName ?? string.Empty,
+            Mode = string.IsNullOrWhiteSpace(l.Mode) ? "drive" : l.Mode,
+            Name = l.Name,
+            DistanceKm = l.DistanceKm,
+            DurationMinutes = l.DurationMinutes,
+            EstimatedPrice = l.EstimatedPrice,
+            Currency = l.Currency,
+            Provider = l.Provider,
+            Estimated = l.Estimated,
+            Geometry = l.Geometry,
+            Notes = l.Notes,
+            CreatedAt = now,
+            UpdatedAt = now
+        }).ToList();
+
+        if (entities.Count > 0) await _db.ItineraryLegs.AddRangeAsync(entities, ct);
+        await _db.SaveChangesAsync(ct);
+
+        return entities.OrderBy(l => l.DayIndex).ThenBy(l => l.Order).ThenBy(l => l.Id)
+            .Select(l => new ItineraryLegRecordDto
+            {
+                Id = l.Id, DayIndex = l.DayIndex, Order = l.Order,
+                FromStopId = l.FromStopId, ToStopId = l.ToStopId,
+                FromName = l.FromName, ToName = l.ToName,
+                Mode = l.Mode, Name = l.Name,
+                DistanceKm = l.DistanceKm, DurationMinutes = l.DurationMinutes,
+                EstimatedPrice = l.EstimatedPrice, Currency = l.Currency,
+                Provider = l.Provider, Estimated = l.Estimated,
+                Geometry = l.Geometry, Notes = l.Notes
+            }).ToList();
+    }
+
+    public async Task<List<ItinerarySegmentRecordDto>?> ReplaceSegmentsAsync(Guid userId, Guid savedTripId, List<ItinerarySegmentUpsertDto> segments, CancellationToken ct = default)
+    {
+        if (!await OwnsTripAsync(userId, savedTripId))
+            return null;
+
+        var existing = await _db.ItineraryRouteSegments.Where(s => s.SavedTripId == savedTripId).ToListAsync(ct);
+        if (existing.Count > 0) _db.ItineraryRouteSegments.RemoveRange(existing);
+
+        var now = DateTime.UtcNow;
+        var entities = (segments ?? []).Select((s, i) => new ItineraryRouteSegment
+        {
+            Id = string.IsNullOrWhiteSpace(s.Id) ? Guid.NewGuid().ToString("N") : s.Id!,
+            SavedTripId = savedTripId,
+            DayIndex = s.DayIndex,
+            Order = s.Order != 0 ? s.Order : i,
+            LegId = s.LegId,
+            Type = s.Type ?? string.Empty,
+            Name = s.Name,
+            FromName = s.FromName,
+            ToName = s.ToName,
+            DistanceKm = s.DistanceKm,
+            DurationMinutes = s.DurationMinutes,
+            Geometry = s.Geometry,
+            Message = s.Message,
+            CreatedAt = now,
+            UpdatedAt = now
+        }).ToList();
+
+        if (entities.Count > 0) await _db.ItineraryRouteSegments.AddRangeAsync(entities, ct);
+        await _db.SaveChangesAsync(ct);
+
+        return entities.OrderBy(s => s.DayIndex).ThenBy(s => s.Order).ThenBy(s => s.Id)
+            .Select(s => new ItinerarySegmentRecordDto
+            {
+                Id = s.Id, DayIndex = s.DayIndex, Order = s.Order, LegId = s.LegId,
+                Type = s.Type, Name = s.Name, FromName = s.FromName, ToName = s.ToName,
+                DistanceKm = s.DistanceKm, DurationMinutes = s.DurationMinutes,
+                Geometry = s.Geometry, Message = s.Message
+            }).ToList();
+    }
 }

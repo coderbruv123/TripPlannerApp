@@ -12,6 +12,8 @@ Version: 1 — agreed via front/backend sync (tenant: TripPlannerApp).
 Transport, Stay, Food, Activities, Shopping, Other
 
 ## GET /api/trips/{tripId}/budget
+Optional query params (additive, for server-side estimate calculation): `selectedRoutePrice`, `hotelPerNight`, `nights`, `travelers`.
+
 Response shape:
 {
   "tripId": "<guid>",
@@ -22,9 +24,26 @@ Response shape:
     "Activities": <number>,
     "Shopping": <number>,
     "Other": <number>
+  },
+  "estimates": {                      // additive (same 6 keys, USD)
+    "Transport": <number>,
+    "Stay": <number>,
+    "Food": <number>,
+    "Activities": <number>,
+    "Shopping": <number>,
+    "Other": <number>
+  },
+  "estimateMeta": {                   // additive
+    "nights": <number>,
+    "travelers": <number>,
+    "selectedRoutePrice": <number|null>,
+    "hotelPerNight": <number|null>,
+    "currency": "USD",
+    "isEstimated": true
   }
 }
-- All 6 keys always present, both directions.
+- All 6 category keys always present, both directions.
+- `estimates`/`estimateMeta` are additive; existing clients may ignore them.
 - totalAllocated is NOT on the wire; the frontend computes it as the sum of the 6 category values.
 
 ## POST /api/trips/{tripId}/budget
@@ -35,11 +54,19 @@ Request body:
     "Transport": <number>,   // only categories the caller wants to set
     "Stay": <number>,
     ...
+  },
+  "estimateInputs": {                // optional, additive
+    "selectedRoutePrice": <number>,  // chosen route price (USD)
+    "hotelPerNight": <number>,       // selected hotel per-night (USD)
+    "nights": <number>,
+    "travelers": <number>,
+    "overrides": { "Food": <number> } // optional per-category estimate overrides
   }
 }
 - Omitting a category = leave that category unchanged.
 - Full set replaces the trip's allocation.
-- Response: same shape as GET.
+- `estimateInputs` is optional and used only for server-side estimate calculation (not persisted as allocation).
+- Response: same shape as GET (includes additive `estimates`/`estimateMeta`).
 
 ## Storage (backend)
 - New table BudgetBreakdown (SavedTripId, Category, Amount) linked to SavedTrip.

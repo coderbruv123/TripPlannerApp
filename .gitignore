@@ -4,3 +4,6 @@
 **/appsettings.Development.json
 .env
 tripplanner.db
+# NFR-004 runtime logs
+TripApp-Backend/logs/
+ops/uptime.log

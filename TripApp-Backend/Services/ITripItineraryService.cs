@@ -39,4 +39,13 @@ public interface ITripItineraryService
 
     /// <summary>Remove every stop for a trip.</summary>
     Task ClearAllAsync(Guid userId, Guid savedTripId);
+
+    /// <summary>Load persisted itinerary plan (stops + legs + segments) for a saved trip.</summary>
+    Task<SavedTripItineraryPlanDto?> GetPlanAsync(Guid userId, Guid savedTripId, CancellationToken ct = default);
+
+    /// <summary>Replace persisted legs for a saved trip (account-scoped).</summary>
+    Task<List<ItineraryLegRecordDto>?> ReplaceLegsAsync(Guid userId, Guid savedTripId, List<ItineraryLegUpsertDto> legs, CancellationToken ct = default);
+
+    /// <summary>Replace persisted route segments for a saved trip (account-scoped).</summary>
+    Task<List<ItinerarySegmentRecordDto>?> ReplaceSegmentsAsync(Guid userId, Guid savedTripId, List<ItinerarySegmentUpsertDto> segments, CancellationToken ct = default);
 }
