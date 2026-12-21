@@ -294,8 +294,33 @@ if (app.Environment.IsDevelopment())
 
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
-app.UseHttpsRedirection();
+// Optional hard block for credential-bearing auth endpoints over plain HTTP.
+// Enable in production via Security:RequireHttpsForAuth=true.
+var requireHttpsForAuth = app.Configuration.GetValue<bool>("Security:RequireHttpsForAuth");
+app.Use(async (context, next) =>
+{
+    if (requireHttpsForAuth && !context.Request.IsHttps)
+    {
+        var path = context.Request.Path;
+        if (path.StartsWithSegments("/api/auth"))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = "HTTPS is required for authentication endpoints."
+            });
+            return;
+        }
+    }
+
+    await next();
+});
 
 app.UseCors("ReactPolicy");
 

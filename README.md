@@ -63,6 +63,14 @@ On a real device or emulator, `localhost` is the device itself, so point `EXPO_P
 - Keep real secrets out of `appsettings.json`. Use `appsettings.Development.json` (git-ignored), environment variables or user secrets for the JWT key, the OpenRouteService API key and any database password.
 - Change the seeded super admin password before deploying anywhere shared.
 
+## Production security (NFR-002)
+
+- **HTTPS only for auth credentials:** in non-Development environments the API enables HSTS and HTTPS redirection. Set `Security:RequireHttpsForAuth=true` in production config to reject plain-HTTP requests to `/api/auth/*` (returns 400).
+- **Local dev remains HTTP:** run with `ASPNETCORE_ENVIRONMENT=Development` and use `http://localhost:5176` (default). Do not enable `Security:RequireHttpsForAuth` for local HTTP dev.
+- **Web API URL (production):** set `VITE_API_URL=https://<your-api-host>/api` before building/deploying the web app.
+- **Mobile API URL (production):** set `EXPO_PUBLIC_API_URL=https://<your-api-host>/api` in `TripApp-Mobile/.env` (restart Expo with `npx expo start -c`).
+- **Do not commit secrets:** keep keys/passwords in env vars, user-secrets, or deployment config (not in `appsettings.json`).
+
 ## Tech stack
 
 React, TypeScript, Vite, Tailwind CSS, MapLibre, Expo, React Native, React Navigation, ASP.NET Core, Entity Framework Core, SQLite / SQL Server, OpenStreetMap data, OSRM routing.
