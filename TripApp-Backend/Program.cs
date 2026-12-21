@@ -89,6 +89,7 @@ builder.Services.AddHttpClient<OpenRouteService>(client =>
 });
 
 builder.Services.AddScoped<ITripPlannerService, TripPlannerService>();
+builder.Services.AddScoped<IRouteRankingService, RouteRankingService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddHttpClient<IAirportLookupService, AirportLookupService>();
 builder.Services.AddScoped<IFlightService, FlightService>();

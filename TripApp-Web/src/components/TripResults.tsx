@@ -243,7 +243,8 @@ export default function TripResults() {
       setError(null);
     });
 
-    searchTrips(plan.origin, plan.destination)
+    const budgetNum = Number(plan.budget ?? "");
+    searchTrips(plan.origin, plan.destination, Number.isFinite(budgetNum) && budgetNum > 0 ? budgetNum : undefined)
       .then((result) => {
         if (cancelled) return;
 
@@ -427,14 +428,15 @@ export default function TripResults() {
         }
       }
 
-      const score =
+      const localScore =
         wTime * timeScore +
         wCost * costScore +
         wTransfers * transferScore +
         wBudget * budgetScore;
+      const serverScore = typeof route.score === "number" && Number.isFinite(route.score) ? route.score : null;
 
       map.set(route, {
-        score,
+        score: serverScore ?? localScore,
         reasons: [],
         isBestOverall: false,
         transfers,
@@ -444,6 +446,14 @@ export default function TripResults() {
 
     const bestOverall = available.reduce<RouteOption | null>((best, route) => {
       if (!best) return route;
+
+      // Prefer server ranking when present.
+      const aServerRecommended = route.recommended === true;
+      const bServerRecommended = best.recommended === true;
+      if (aServerRecommended !== bServerRecommended) return aServerRecommended ? route : best;
+      const aRank = typeof route.rank === "number" ? route.rank : null;
+      const bRank = typeof best.rank === "number" ? best.rank : null;
+      if (aRank !== null && bRank !== null && aRank !== bRank) return aRank < bRank ? route : best;
 
       const a = map.get(route)!;
       const b = map.get(best)!;
@@ -2109,7 +2119,7 @@ export default function TripResults() {
 
                             {route.available && rec?.isBestOverall && (
                               <span className="rounded bg-[#FEF0C7] px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-[#93370D]">
-                                Best overall
+                                Recommended
                               </span>
                             )}
 

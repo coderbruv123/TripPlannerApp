@@ -50,6 +50,12 @@ export type RouteOption = {
   message?: string | null;
   /** Rome2Rio-style leg breakdown when provided by the search backend. */
   segments?: RouteSegment[];
+  /** Server-computed recommendation score (higher is better). */
+  score?: number | null;
+  /** 1-based server rank (1 = recommended). */
+  rank?: number | null;
+  /** True when server ranked this as the top recommendation. */
+  recommended?: boolean;
 };
 
 export type FlightOption = {

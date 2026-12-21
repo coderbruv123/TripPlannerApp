@@ -13,4 +13,7 @@ public class TripRequest
 
     /// <summary>Optional display label for the segment end; omitted by older clients.</summary>
     public string? DestinationName { get; set; }
+
+    /// <summary>Optional total trip budget (USD) used for ranking/budget-fit scoring.</summary>
+    public decimal? Budget { get; set; }
 }

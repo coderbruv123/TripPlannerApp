@@ -4,7 +4,8 @@ import type { Origin, Destination, TripSearchResult } from "../types/trip";
 
 export async function searchTrips(
   origin: Pick<Origin, "latitude" | "longitude"> & { label?: string },
-  destination: Pick<Destination, "latitude" | "longitude"> & { name?: string }
+  destination: Pick<Destination, "latitude" | "longitude"> & { name?: string },
+  budget?: number
 ): Promise<TripSearchResult> {
   const response = await api.post<TripSearchResult>("/trips/search", {
     originLat: origin.latitude,
@@ -14,6 +15,7 @@ export async function searchTrips(
     destinationName: destination.name,
     destinationLat: destination.latitude,
     destinationLng: destination.longitude,
+    ...(budget != null && Number.isFinite(budget) && budget > 0 ? { budget } : {}),
   });
 
   const routes = Array.isArray(response.data?.routes)
