@@ -27,9 +27,23 @@ public class BudgetController : ControllerBase
     [HttpGet("{tripId:guid}/budget")]
     public async Task<ActionResult<BudgetResponseDto>> Get(
         Guid tripId,
+        [FromQuery] decimal? selectedRoutePrice,
+        [FromQuery] decimal? hotelPerNight,
+        [FromQuery] int? nights,
+        [FromQuery] int? travelers,
         CancellationToken ct)
     {
-        var budget = await _service.GetAsync(tripId, GetUserId(), ct);
+        var inputs = (selectedRoutePrice.HasValue || hotelPerNight.HasValue || nights.HasValue || travelers.HasValue)
+            ? new BudgetEstimateInputDto
+            {
+                SelectedRoutePrice = selectedRoutePrice,
+                HotelPerNight = hotelPerNight,
+                Nights = nights,
+                Travelers = travelers
+            }
+            : null;
+
+        var budget = await _service.GetAsync(tripId, GetUserId(), inputs, ct);
 
         return budget is null ? NotFound("Saved trip not found.") : Ok(budget);
     }

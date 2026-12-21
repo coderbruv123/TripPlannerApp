@@ -2450,6 +2450,14 @@ export default function TripResults() {
             tripId={savedTripId}
             totalBudget={plan.budget}
             travelers={plan.adults + plan.children}
+            estimateInputs={{
+              selectedRoutePrice: selectedRoute?.estimatedPrice ?? null,
+              hotelPerNight: null,
+              nights: Math.max(1, (plan.dates?.from && plan.dates?.to)
+                ? Math.round((new Date(plan.dates.to).getTime() - new Date(plan.dates.from).getTime()) / 86400000)
+                : days.length || 1),
+              travelers: plan.adults + plan.children,
+            }}
             onSaved={(message) => setToast(message)}
             onRequestSave={() => void handleSave()}
           />

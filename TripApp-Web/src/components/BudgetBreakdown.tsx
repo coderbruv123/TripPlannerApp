@@ -6,7 +6,9 @@ import {
   fetchBudget,
   saveBudget,
   totalAllocated,
+  totalEstimated,
   type BudgetCategories,
+  type BudgetEstimateInput,
 } from "../api/budget";
 import { BUDGET_CATEGORIES, type BudgetCategory } from "../types/trip";
 
@@ -17,6 +19,8 @@ type BudgetBreakdownProps = {
   totalBudget?: string | number | null;
   /** Travelers on the trip, for the total/per-person view toggle. */
   travelers?: number;
+  /** Inputs for backend-estimated expenses (route/hotel/nights/travelers). */
+  estimateInputs?: BudgetEstimateInput;
   onSaved?: (message: string) => void;
   /** Saves the trip to the account, which unlocks the budget breakdown. */
   onRequestSave?: () => void;
@@ -30,11 +34,15 @@ export default function BudgetBreakdown({
   tripId,
   totalBudget,
   travelers = 1,
+  estimateInputs,
   onSaved,
   onRequestSave,
 }: BudgetBreakdownProps) {
   const [categories, setCategories] = useState<BudgetCategories>(
     emptyBudgetCategories
+  );
+  const [estimates, setEstimates] = useState<BudgetCategories>(
+    emptyBudgetCategories()
   );
   const [loadedTripId, setLoadedTripId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -50,10 +58,11 @@ export default function BudgetBreakdown({
 
     let cancelled = false;
 
-    fetchBudget(tripId)
+    fetchBudget(tripId, estimateInputs)
       .then((budget) => {
         if (cancelled) return;
         setCategories(budget.categories);
+        setEstimates(budget.estimates ?? emptyBudgetCategories());
         setLoadedTripId(tripId);
         setLoadFailed(false);
         setError(null);
@@ -63,6 +72,7 @@ export default function BudgetBreakdown({
         // Never treat a failed GET as loaded: clear values so a stale full-set
         // POST can't overwrite this trip's allocation.
         setCategories(emptyBudgetCategories());
+        setEstimates(emptyBudgetCategories());
         setLoadedTripId(null);
         setLoadFailed(true);
         setError("Couldn't load the saved breakdown. Try again.");
@@ -71,13 +81,15 @@ export default function BudgetBreakdown({
     return () => {
       cancelled = true;
     };
-  }, [tripId, reloadKey]);
+  }, [tripId, reloadKey, estimateInputs?.selectedRoutePrice, estimateInputs?.hotelPerNight, estimateInputs?.nights, estimateInputs?.travelers]);
 
   // Editing is only safe after a successful GET for this exact trip.
   const ready = Boolean(tripId) && tripId === loadedTripId && !loadFailed;
   const loading = Boolean(tripId) && !ready && !loadFailed;
   const visibleCategories = ready ? categories : emptyBudgetCategories();
+  const visibleEstimates = ready ? estimates : emptyBudgetCategories();
   const allocated = totalAllocated(visibleCategories);
+  const estimatedTotal = totalEstimated(visibleEstimates);
   const parsedTotal = Number(totalBudget);
   const budget =
     Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : null;
@@ -115,9 +127,10 @@ export default function BudgetBreakdown({
         ...visibleCategories,
         [category]: visibleCategories[category] + value,
       };
-      const saved = await saveBudget(tripId, next);
+      const saved = await saveBudget(tripId, next, estimateInputs);
 
       setCategories(saved.categories);
+      setEstimates(saved.estimates ?? emptyBudgetCategories());
       setAmount("");
       onSaved?.(`Added ${money(value)} to ${category}`);
     } catch {
@@ -252,6 +265,32 @@ export default function BudgetBreakdown({
           </p>
         </div>
       )}
+
+      <div className="mt-4 rounded-xl border border-line bg-canvas px-3 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-faint">Estimated vs allocated</p>
+          <p className="text-[11px] text-muted">Est. total {money(estimatedTotal / divisor)}</p>
+        </div>
+        <div className="mt-2 grid gap-1.5">
+          {BUDGET_CATEGORIES.map((item) => {
+            const est = (visibleEstimates[item] ?? 0) / divisor;
+            const alloc = (visibleCategories[item] ?? 0) / divisor;
+            return (
+              <div key={`est-${item}`} className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-muted">{item}</span>
+                <span className="font-medium text-ink">
+                  <span className="text-muted">est. </span>{money(est)}
+                  <span className="mx-1 text-faint">/</span>
+                  <span className="text-muted">alloc. </span>{money(alloc)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[10.5px] text-faint">
+          Estimates are server-calculated (USD). Transport uses the selected route price; Stay uses selected hotel/night × nights; Food/Activities/Shopping/Other use per-day defaults (overridable via API).
+        </p>
+      </div>
 
       {/* per-category chips + bars — exactly the six agreed keys */}
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
