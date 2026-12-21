@@ -134,3 +134,70 @@ export async function reorderItineraryStops(
 export async function clearItineraryStops(tripId: string): Promise<void> {
   await api.delete(`/trips/saved/${tripId}/itinerary`);
 }
+
+export interface ItineraryLegRecord {
+  id: string;
+  dayIndex: number;
+  order: number;
+  fromStopId?: string | null;
+  toStopId?: string | null;
+  fromName: string;
+  toName: string;
+  mode: string;
+  name?: string | null;
+  distanceKm?: number | null;
+  durationMinutes?: number | null;
+  estimatedPrice?: number | null;
+  currency?: string | null;
+  provider?: string | null;
+  estimated: boolean;
+  geometry?: string | null;
+  notes?: string | null;
+}
+
+export interface ItinerarySegmentRecord {
+  id: string;
+  dayIndex: number;
+  order: number;
+  legId?: string | null;
+  type: string;
+  name?: string | null;
+  fromName?: string | null;
+  toName?: string | null;
+  distanceKm?: number | null;
+  durationMinutes?: number | null;
+  geometry?: string | null;
+  message?: string | null;
+}
+
+export interface ItineraryPlan {
+  stops: ItineraryStop[];
+  legs: ItineraryLegRecord[];
+  segments: ItinerarySegmentRecord[];
+}
+
+/** GET /api/trips/saved/{savedTripId}/itinerary/plan - stops + legs + segments in order */
+export async function fetchItineraryPlan(tripId: string): Promise<ItineraryPlan> {
+  const response = await api.get<ItineraryPlan>(`/trips/saved/${tripId}/itinerary/plan`);
+  return {
+    stops: Array.isArray(response.data?.stops) ? response.data.stops : [],
+    legs: Array.isArray(response.data?.legs) ? response.data.legs : [],
+    segments: Array.isArray(response.data?.segments) ? response.data.segments : [],
+  };
+}
+
+export async function replaceItineraryLegs(
+  tripId: string,
+  legs: Omit<ItineraryLegRecord, "id">[] & Partial<Pick<ItineraryLegRecord, "id">>[]
+): Promise<ItineraryLegRecord[]> {
+  const response = await api.put<ItineraryLegRecord[]>(`/trips/saved/${tripId}/itinerary/legs`, legs);
+  return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function replaceItinerarySegments(
+  tripId: string,
+  segments: Omit<ItinerarySegmentRecord, "id">[] & Partial<Pick<ItinerarySegmentRecord, "id">>[]
+): Promise<ItinerarySegmentRecord[]> {
+  const response = await api.put<ItinerarySegmentRecord[]>(`/trips/saved/${tripId}/itinerary/segments`, segments);
+  return Array.isArray(response.data) ? response.data : [];
+}

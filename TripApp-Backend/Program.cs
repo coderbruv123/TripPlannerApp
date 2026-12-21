@@ -219,6 +219,65 @@ using (var scope = app.Services.CreateScope())
                 "UpdatedAt" TEXT NOT NULL
             );
             """);
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS "ItineraryLegs" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_ItineraryLegs" PRIMARY KEY,
+                "SavedTripId" TEXT NOT NULL,
+                "DayIndex" INTEGER NOT NULL,
+                "Order" INTEGER NOT NULL,
+                "FromStopId" TEXT NULL,
+                "ToStopId" TEXT NULL,
+                "FromName" TEXT NOT NULL,
+                "ToName" TEXT NOT NULL,
+                "Mode" TEXT NOT NULL,
+                "Name" TEXT NULL,
+                "DistanceKm" REAL NULL,
+                "DurationMinutes" REAL NULL,
+                "EstimatedPrice" TEXT NULL,
+                "Currency" TEXT NULL,
+                "Provider" TEXT NULL,
+                "Estimated" INTEGER NOT NULL,
+                "Geometry" TEXT NULL,
+                "Notes" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "UpdatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_ItineraryLegs_SavedTrips_SavedTripId" FOREIGN KEY ("SavedTripId") REFERENCES "SavedTrips" ("Id") ON DELETE CASCADE
+            );
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_ItineraryLegs_SavedTripId_DayIndex_Order"
+            ON "ItineraryLegs" ("SavedTripId", "DayIndex", "Order");
+            """);
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS "ItineraryRouteSegments" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_ItineraryRouteSegments" PRIMARY KEY,
+                "SavedTripId" TEXT NOT NULL,
+                "DayIndex" INTEGER NOT NULL,
+                "Order" INTEGER NOT NULL,
+                "LegId" TEXT NULL,
+                "Type" TEXT NOT NULL,
+                "Name" TEXT NULL,
+                "FromName" TEXT NULL,
+                "ToName" TEXT NULL,
+                "DistanceKm" REAL NULL,
+                "DurationMinutes" REAL NULL,
+                "Geometry" TEXT NULL,
+                "Message" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "UpdatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_ItineraryRouteSegments_SavedTrips_SavedTripId" FOREIGN KEY ("SavedTripId") REFERENCES "SavedTrips" ("Id") ON DELETE CASCADE
+            );
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_ItineraryRouteSegments_SavedTripId_DayIndex_Order"
+            ON "ItineraryRouteSegments" ("SavedTripId", "DayIndex", "Order");
+            """);
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_ItineraryRouteSegments_LegId"
+            ON "ItineraryRouteSegments" ("LegId");
+            """);
     }
     else
     {

@@ -78,3 +78,57 @@ public class ItineraryLegDto
 
     public string? Reason { get; set; }
 }
+
+public class ItineraryLegUpsertDto
+{
+    public string? Id { get; set; }
+    public int DayIndex { get; set; }
+    public int Order { get; set; }
+    public string? FromStopId { get; set; }
+    public string? ToStopId { get; set; }
+    public string FromName { get; set; } = string.Empty;
+    public string ToName { get; set; } = string.Empty;
+    public string Mode { get; set; } = "drive";
+    public string? Name { get; set; }
+    public double? DistanceKm { get; set; }
+    public double? DurationMinutes { get; set; }
+    public decimal? EstimatedPrice { get; set; }
+    public string? Currency { get; set; }
+    public string? Provider { get; set; }
+    public bool Estimated { get; set; }
+    public string? Geometry { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class ItineraryLegRecordDto : ItineraryLegUpsertDto
+{
+    public new string Id { get; set; } = string.Empty;
+}
+
+public class ItinerarySegmentUpsertDto
+{
+    public string? Id { get; set; }
+    public int DayIndex { get; set; }
+    public int Order { get; set; }
+    public string? LegId { get; set; }
+    public string Type { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public string? FromName { get; set; }
+    public string? ToName { get; set; }
+    public double? DistanceKm { get; set; }
+    public double? DurationMinutes { get; set; }
+    public string? Geometry { get; set; }
+    public string? Message { get; set; }
+}
+
+public class ItinerarySegmentRecordDto : ItinerarySegmentUpsertDto
+{
+    public new string Id { get; set; } = string.Empty;
+}
+
+public class SavedTripItineraryPlanDto
+{
+    public List<ItineraryStopListDto> Stops { get; set; } = [];
+    public List<ItineraryLegRecordDto> Legs { get; set; } = [];
+    public List<ItinerarySegmentRecordDto> Segments { get; set; } = [];
+}

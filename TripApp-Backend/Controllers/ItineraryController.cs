@@ -165,6 +165,38 @@ public class ItineraryController : ControllerBase
         return NoContent();
     }
 
+    // GET /api/trips/saved/{savedTripId}/itinerary/plan
+    [HttpGet("plan")]
+    public async Task<ActionResult<SavedTripItineraryPlanDto>> GetPlan(
+        Guid savedTripId,
+        CancellationToken ct)
+    {
+        var plan = await _service.GetPlanAsync(GetUserId(), savedTripId, ct);
+        return plan is null ? NotFound("Saved trip not found.") : Ok(plan);
+    }
+
+    // PUT /api/trips/saved/{savedTripId}/itinerary/legs
+    [HttpPut("legs")]
+    public async Task<ActionResult<List<ItineraryLegRecordDto>>> ReplaceLegs(
+        Guid savedTripId,
+        [FromBody] List<ItineraryLegUpsertDto> legs,
+        CancellationToken ct)
+    {
+        var result = await _service.ReplaceLegsAsync(GetUserId(), savedTripId, legs ?? [], ct);
+        return result is null ? NotFound("Saved trip not found.") : Ok(result);
+    }
+
+    // PUT /api/trips/saved/{savedTripId}/itinerary/segments
+    [HttpPut("segments")]
+    public async Task<ActionResult<List<ItinerarySegmentRecordDto>>> ReplaceSegments(
+        Guid savedTripId,
+        [FromBody] List<ItinerarySegmentUpsertDto> segments,
+        CancellationToken ct)
+    {
+        var result = await _service.ReplaceSegmentsAsync(GetUserId(), savedTripId, segments ?? [], ct);
+        return result is null ? NotFound("Saved trip not found.") : Ok(result);
+    }
+
     // DELETE /api/trips/saved/{savedTripId}/itinerary
     [HttpDelete]
     public async Task<ActionResult> ClearAll(

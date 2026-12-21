@@ -53,7 +53,7 @@ import DestinationCombobox from "./planner/DestinationCombobox";
 
 import { searchTrips } from "../api/trips";
 import { searchHotels, type HotelResult } from "../api/hotels";
-import { fetchItineraryLegs, type ItineraryLeg } from "../api/itinerary";
+import { fetchItineraryLegs, fetchItineraryPlan, type ItineraryLeg, type ItineraryLegRecord, type ItinerarySegmentRecord } from "../api/itinerary";
 import { buildTripUrl, parseTripParams } from "../utils/tripUrl";
 import {
   flightSearchUrl,
@@ -225,6 +225,11 @@ export default function TripResults() {
   // the account, after which the day list renders from the server itinerary.
   const [savedTripId, setSavedTripId] = useState<string | null>(null);
   const [serverStops, setServerStops] = useState<Record<number, ItineraryStop[]>>({});
+  const [savedLegs, setSavedLegs] = useState<ItineraryLegRecord[]>([]);
+  const [savedSegments, setSavedSegments] = useState<ItinerarySegmentRecord[]>([]);
+  // FR-010: persisted legs/segments are restored on saved-trip open (see load effect).
+  void savedLegs;
+  void savedSegments;
   const dark = useTheme() === "dark";
 
   const mapRef = useRef<MapRef | null>(null);
@@ -1149,6 +1154,14 @@ export default function TripResults() {
         (byDay[stop.dayIndex] ??= []).push(stop);
       }
       setServerStops(byDay);
+    });
+
+    // Restore persisted legs/segments (FR-010) in order.
+    fetchItineraryPlan(savedTripId).then((planData) => {
+      setSavedLegs([...planData.legs].sort((a,b)=>a.dayIndex-b.dayIndex || a.order-b.order));
+      setSavedSegments([...planData.segments].sort((a,b)=>a.dayIndex-b.dayIndex || a.order-b.order));
+    }).catch(() => {
+      // Non-fatal: computed legs still work.
     });
   }, [plan, planUrl, saved, savedTripId]);
 
