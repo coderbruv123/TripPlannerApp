@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using TripApp_Backend.Data;
 using TripApp_Backend.Dtos;
@@ -44,7 +45,8 @@ public class ItineraryPlanTests
         });
         await db.SaveChangesAsync();
 
-        var service = new ItineraryService(db, new OpenRouteService(new HttpClient()), NullLogger<ItineraryService>.Instance);
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> { ["LoadTest:UseMockExternalData"] = "true" }).Build();
+        var service = new ItineraryService(db, new OpenRouteService(new HttpClient(), config), NullLogger<ItineraryService>.Instance);
 
         // stops
         await service.AddAsync(new ItineraryStopUpsertDto { DayIndex = 0, Name = "A", Country = "NP", Latitude = 1, Longitude = 2, Kind = "place" }, userId, tripId);

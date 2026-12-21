@@ -11,6 +11,10 @@ using TripApp_Backend.Services.Admin;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Structured file logging (NFR-004). Path configurable via Logging:FilePath.
+var logPath = builder.Configuration["Logging:FilePath"] ?? "logs/app.log";
+builder.Logging.AddProvider(new TripApp_Backend.Services.FileLoggerProvider(logPath));
+
 // Controllers
 builder.Services.AddControllers();
 
@@ -322,12 +326,57 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Structured request/error logging (NFR-004)
+app.Use(async (context, next) =>
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    try
+    {
+        await next();
+        sw.Stop();
+        app.Logger.LogInformation("http_request {method} {path} {status} {elapsedMs}",
+            context.Request.Method, context.Request.Path.Value, context.Response.StatusCode, sw.ElapsedMilliseconds);
+    }
+    catch (Exception ex)
+    {
+        sw.Stop();
+        app.Logger.LogError(ex, "http_request_error {method} {path} {elapsedMs}",
+            context.Request.Method, context.Request.Path.Value, sw.ElapsedMilliseconds);
+        throw;
+    }
+});
+
 app.UseCors("ReactPolicy");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// NFR-004 health endpoint (checks DB + app)
+app.MapGet("/health", async (TripApp_Backend.Data.ApplicationDbContext db) =>
+{
+    var dbOk = false;
+    string? dbError = null;
+    try
+    {
+        dbOk = await db.Database.CanConnectAsync();
+    }
+    catch (Exception ex)
+    {
+        dbError = ex.Message;
+    }
+
+    var healthy = dbOk;
+    return Results.Json(new
+    {
+        status = healthy ? "UP" : "DOWN",
+        app = "UP",
+        db = dbOk ? "UP" : "DOWN",
+        dbError,
+        ts = DateTime.UtcNow.ToString("o")
+    }, statusCode: healthy ? 200 : 503);
+});
 
 app.Run();
 
