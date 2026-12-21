@@ -310,7 +310,7 @@ export default function PlannerCard() {
             <div
               role="dialog"
               aria-label="Choose travel dates"
-              className="absolute left-0 top-[calc(100%+10px)] z-40 rounded-2xl border border-line bg-surface p-3 shadow-[var(--shadow-float)]"
+              className="absolute left-0 top-[calc(100%+10px)] z-40 max-w-[calc(100vw-2rem)] overflow-auto rounded-2xl border border-line bg-surface p-3 shadow-[var(--shadow-float)]"
             >
               <DayPicker
                 mode="range"
@@ -473,7 +473,7 @@ export default function PlannerCard() {
 
       {/* Origin + submit */}
       <div className="flex flex-wrap items-center gap-2 px-1 pb-0.5 pt-3">
-        <div className="flex min-w-[240px] flex-1 items-center gap-2 rounded-lg border border-line-soft bg-canvas px-2.5 py-1.5">
+        <div className="flex min-w-0 w-full sm:min-w-[240px] flex-1 items-center gap-2 rounded-lg border border-line-soft bg-canvas px-2.5 py-1.5">
           <Crosshair className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden="true" />
 
           <div className="min-w-0 flex-1">

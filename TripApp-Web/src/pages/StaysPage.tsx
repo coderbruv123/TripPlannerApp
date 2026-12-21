@@ -240,7 +240,7 @@ export default function StaysPage() {
 
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
         <div className="-mt-7 relative z-10 flex flex-wrap items-center gap-2 rounded-[14px] border border-line bg-surface p-2.5 shadow-[var(--shadow-float)]">
-          <div className="min-w-[260px] flex-1 rounded-lg border border-line bg-canvas px-3 py-2">
+          <div className="min-w-0 w-full sm:min-w-[260px] flex-1 rounded-lg border border-line bg-canvas px-3 py-2">
             <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
               Destination
             </p>
@@ -280,7 +280,7 @@ export default function StaysPage() {
             onChange={(event) => setFilterText(event.target.value)}
             placeholder="Filter results by name"
             aria-label="Filter loaded stays by name"
-            className="h-9 min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[12.5px] text-ink outline-none transition placeholder:text-faint focus:border-brand sm:flex-none"
+            className="h-9 min-w-0 w-full sm:min-w-[180px] flex-1 rounded-lg border border-line bg-canvas px-3 text-[12.5px] text-ink outline-none transition placeholder:text-faint focus:border-brand sm:flex-none"
           />
 
           <select
