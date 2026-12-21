@@ -30,23 +30,35 @@ public class DestinationService : IDestinationService
     private readonly IAirportLookupService _airportLookup;
     private readonly ApplicationDbContext _db;
     private readonly ILogger<DestinationService> _logger;
+    private readonly bool _mockExternalData;
 
     public DestinationService(
         HttpClient httpClient,
         IAirportLookupService airportLookup,
         ApplicationDbContext db,
-        ILogger<DestinationService> logger)
+        ILogger<DestinationService> logger,
+        IConfiguration configuration)
     {
         _httpClient = httpClient;
         _airportLookup = airportLookup;
         _db = db;
         _logger = logger;
+        _mockExternalData = configuration.GetValue<bool>("LoadTest:UseMockExternalData");
     }
 
     public async Task<List<Destination>> SearchDestinationsAsync(string search)
     {
         var trimmed = search.Trim();
         var key = trimmed.ToLowerInvariant();
+
+        if (_mockExternalData)
+        {
+            return new List<Destination>
+            {
+                new() { Name = $"{trimmed} City", Country = "Testland", Latitude = 27.7172, Longitude = 85.3240, Type = "city" },
+                new() { Name = $"{trimmed} Airport", Country = "Testland", Latitude = 27.7000, Longitude = 85.3500, Type = "airport", Code = "TST" }
+            };
+        }
 
         if (Cache.TryGetValue(key, out var cached) &&
             DateTime.UtcNow - cached.At < MemoryCacheTtl &&

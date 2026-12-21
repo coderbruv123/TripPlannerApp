@@ -14,14 +14,24 @@ using TripApp_Backend.Models;
 public class OpenRouteService
 {
     private readonly HttpClient _client;
+    private readonly bool _mockExternalData;
 
-    public OpenRouteService(HttpClient client)
+    public OpenRouteService(HttpClient client, IConfiguration configuration)
     {
         _client = client;
+        _mockExternalData = configuration.GetValue<bool>("LoadTest:UseMockExternalData");
     }
 
     public async Task<string> GetRouteAsync(TripRequest request, string profile)
     {
+        if (_mockExternalData)
+        {
+            // Deterministic route (no external call) for load tests.
+            var dist = 12000.0 + (Math.Abs(request.DestinationLat - request.OriginLat) + Math.Abs(request.DestinationLng - request.OriginLng)) * 1000;
+            var dur = profile.Contains("foot", StringComparison.OrdinalIgnoreCase) ? dist / 1.4 : profile.Contains("cycling", StringComparison.OrdinalIgnoreCase) ? dist / 4.0 : dist / 12.0;
+            var geom = $"{{\"type\":\"LineString\",\"coordinates\":[[{request.OriginLng},{request.OriginLat}],[{request.DestinationLng},{request.DestinationLat}]]}}";
+            return $"{{\"type\":\"FeatureCollection\",\"features\":[{{\"type\":\"Feature\",\"properties\":{{\"summary\":{{\"distance\":{dist},\"duration\":{dur}}}}},\"geometry\":{geom}}}]}}";
+        }
         var osrmProfile = MapProfile(profile);
         var coords =
             $"{request.OriginLng},{request.OriginLat};{request.DestinationLng},{request.DestinationLat}";
